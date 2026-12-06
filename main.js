@@ -68,7 +68,13 @@ async function main() {
   uniforms = getUniforms(gl, program, [
     'uModel', 'uView', 'uProjection', 'uNormalMatrix',
     'uTexture', 'uHasTexture', 'uFallbackColor', 'uTime',
-    // TODO (lighting): add the names of your light and material uniforms here.
+    'uCameraPosition',
+    'uDirLightDirection', 'uDirLightColor',
+    'uPointLightPosition', 'uPointLightColor',
+    'uAmbientColor', 'uBlendColor', 'uUserColor',
+    'uShininess', 'uSpecularStrength', 'uTextureBlend',
+    'uArtMode', 'uParty',
+    'uSpotLightPosition', 'uSpotLightDirection', 'uSpotLightColor',
   ]);
 
   camera = new OrbitCamera(canvas);
@@ -84,8 +90,6 @@ async function main() {
     loadModel(modelSelect.value).catch(showError);
   });
   document.getElementById('reset-view').addEventListener('click', () => camera.reset());
-
-  // TODO (UI controls): connect your light controls in index.html here.
 
   // Step 4: everything is ready, so start drawing.
   requestAnimationFrame(render);
@@ -160,6 +164,19 @@ function setStatus(text) {
   document.getElementById('status').textContent = text;
 }
 
+function hexToRgb(hex) {
+  const value = Number.parseInt(hex.replace('#', ''), 16);
+  return [
+    ((value >> 16) & 255) / 255,
+    ((value >> 8) & 255) / 255,
+    (value & 255) / 255,
+  ];
+}
+
+function readNumber(id) {
+  return Number(document.getElementById(id).value);
+}
+
 // -----------------------------------------------------------------------------
 // Drawing
 // -----------------------------------------------------------------------------
@@ -197,10 +214,54 @@ function render(timeMs) {
   gl.uniform1i(uniforms.uHasTexture, currentModel.hasUVs ? 1 : 0);
   gl.uniform3fv(uniforms.uFallbackColor, FALLBACK_COLOR);
 
-  // TODO (lighting): send light and material values to the shaders here,
-  // e.g. the camera position from camera.getPosition().
+  const seconds = timeMs / 1000;
+  const partyEnabled = document.getElementById('party').checked;
+  const pointPosition = [
+    readNumber('point-x'),
+    readNumber('point-y'),
+    readNumber('point-z'),
+  ];
+  const cameraPosition = camera.getPosition();
 
-  // TODO (artistic): update any values that change over time here.
+  gl.uniform3fv(uniforms.uCameraPosition, cameraPosition);
+  gl.uniform3fv(uniforms.uDirLightDirection, [0.35, 0.75, 0.55]);
+  gl.uniform3fv(uniforms.uDirLightColor,
+    hexToRgb(document.getElementById('dir-color').value));
+  gl.uniform3fv(uniforms.uPointLightPosition, pointPosition);
+  gl.uniform3fv(uniforms.uPointLightColor,
+    hexToRgb(document.getElementById('point-color').value));
+  gl.uniform3fv(uniforms.uAmbientColor,
+    hexToRgb(document.getElementById('ambient-color').value));
+  gl.uniform3fv(uniforms.uBlendColor,
+    hexToRgb(document.getElementById('blend-color').value));
+  gl.uniform3fv(uniforms.uUserColor,
+    hexToRgb(document.getElementById('user-color').value));
+  gl.uniform1f(uniforms.uShininess, readNumber('shininess'));
+  gl.uniform1f(uniforms.uSpecularStrength, readNumber('specular'));
+  gl.uniform1f(uniforms.uTextureBlend, readNumber('texture-blend'));
+  gl.uniform1i(uniforms.uArtMode,
+    Number(document.getElementById('art-mode').value));
+  gl.uniform1f(uniforms.uParty, partyEnabled ? 1 : 0);
+
+  const partyAngle = seconds * 0.8;
+  const spotPosition = partyEnabled
+    ? [3.2 * Math.cos(partyAngle), 2.4, 3.2 * Math.sin(partyAngle)]
+    : [3.0, 2.5, 3.0];
+  const spotDirection = [
+    -spotPosition[0],
+    -spotPosition[1] * 0.45,
+    -spotPosition[2],
+  ];
+  const spotLength = Math.hypot(...spotDirection);
+  gl.uniform3fv(uniforms.uSpotLightPosition, spotPosition);
+  gl.uniform3fv(uniforms.uSpotLightDirection,
+    spotDirection.map((component) => component / spotLength));
+  gl.uniform3fv(uniforms.uSpotLightColor,
+    partyEnabled
+      ? [0.3 + 0.7 * Math.abs(Math.sin(seconds * 1.3)),
+         0.3 + 0.7 * Math.abs(Math.sin(seconds * 1.7)),
+         0.3 + 0.7 * Math.abs(Math.sin(seconds * 2.1))]
+      : [1.0, 0.35, 0.8]);
 
   // --- Draw ---
   gl.bindVertexArray(currentModel.vao);

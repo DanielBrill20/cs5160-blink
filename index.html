@@ -3,14 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Project 3: Textured Model Viewer</title>
+  <title>BLINK</title>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #26262b;
                  font: 14px/1.4 system-ui, sans-serif; color: #eee; }
     #canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-    #panel { position: absolute; top: 12px; left: 12px; padding: 10px 12px; min-width: 220px;
-             background: rgba(0, 0, 0, 0.55); border-radius: 6px; }
-    #panel label { display: block; margin-bottom: 6px; }
+    #panel { position: absolute; top: 12px; left: 12px; padding: 10px 12px; width: 260px;
+             max-height: calc(100vh - 24px); overflow-y: auto;
+             background: rgba(0, 0, 0, 0.72); border-radius: 8px; }
+    #panel h1 { font-size: 18px; margin: 0 0 2px; }
+    #panel h2 { font-size: 13px; margin: 10px 0 5px; color: #bde4ff; }
+    #panel .author { margin-bottom: 8px; color: #cfcfcf; }
+    #panel label { display: grid; grid-template-columns: 92px 1fr; align-items: center;
+                   gap: 6px; margin-bottom: 5px; }
+    #panel input[type="range"] { width: 130px; }
+    #panel input[type="color"] { width: 52px; height: 24px; border: 0; padding: 0; }
+    #panel select, #panel button { margin-bottom: 5px; }
     #panel .hint { margin-top: 8px; font-size: 12px; color: #bbb; }
     #panel .credits { margin-top: 6px; max-width: 260px; font-size: 11px; color: #999; }
     #panel .credits a { color: #9cf; }
@@ -24,6 +32,8 @@
   <canvas id="canvas"></canvas>
 
   <div id="panel">
+    <h1>BLINK</h1>
+    <div class="author">by Daniel Brill</div>
     <label>
       Model
       <select id="model-select">
@@ -31,9 +41,35 @@
         <option value="teapot">Utah teapot</option>
       </select>
     </label>
-    <button id="reset-view" type="button">Reset view</button>
+    <button id="reset-view" type="button">Reset view (R)</button>
     <div id="status"></div>
     <div class="hint">Drag: orbit · Shift/right-drag: pan · Wheel: zoom · R: reset</div>
+
+    <h2>Lighting &amp; material</h2>
+    <label>Directional <input id="dir-color" type="color" value="#fff2d5"></label>
+    <label>Ambient <input id="ambient-color" type="color" value="#4b5269"></label>
+    <label>Point <input id="point-color" type="color" value="#62d6ff"></label>
+    <label>Point X <input id="point-x" type="range" min="-3" max="3" step="0.1" value="2"></label>
+    <label>Point Y <input id="point-y" type="range" min="-3" max="3" step="0.1" value="2"></label>
+    <label>Point Z <input id="point-z" type="range" min="-3" max="3" step="0.1" value="2"></label>
+    <label>Shininess <input id="shininess" type="range" min="1" max="128" step="1" value="48"></label>
+    <label>Specular <input id="specular" type="range" min="0" max="2" step="0.05" value="0.85"></label>
+
+    <h2>Texture &amp; effects</h2>
+    <label>Texture blend <input id="texture-blend" type="range" min="0" max="1" step="0.01" value="0"></label>
+    <label>Blend color <input id="blend-color" type="color" value="#ff5b9d"></label>
+    <label>
+      Effect
+      <select id="art-mode">
+        <option value="0">Classic Phong</option>
+        <option value="1">Neon rim</option>
+        <option value="2">Prismatic bands</option>
+        <option value="3">Shadow recolor</option>
+      </select>
+    </label>
+    <label>User color <input id="user-color" type="color" value="#ffcf40"></label>
+    <label>Timed party <input id="party" type="checkbox"></label>
+
     <div class="credits">
       Spot: Keenan Crane, public domain
       (<a href="https://www.cs.cmu.edu/~kmcrane/Projects/ModelRepository/" target="_blank" rel="noopener">model repository</a>).<br>
@@ -42,7 +78,6 @@
       (Cem Yuksel); Martin Newell's 1975 Utah teapot.
     </div>
 
-    <!-- TODO (UI controls): add inputs for your light settings here. -->
   </div>
 
   <div id="error" hidden></div>

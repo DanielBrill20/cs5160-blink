@@ -53,6 +53,8 @@ let latestLoadId = 0;    // see loadModel()
 let showElapsedAtTempoChangeSeconds = 0;
 let showTempoChangedAtSeconds = 0;
 let showTempo = 1;
+let mouseShowX = 0.5;
+let mouseShowY = 0.5;
 
 // -----------------------------------------------------------------------------
 // Startup
@@ -114,6 +116,21 @@ async function main() {
   await loadModel(modelSelect.value);
 
   // Step 3: hook up the page controls.
+  const controlsPanel = document.getElementById('panel');
+  const collapseControlsButton = document.getElementById('controls-collapse');
+  const expandControlsButton = document.getElementById('controls-expand');
+  collapseControlsButton.addEventListener('click', () => {
+    controlsPanel.hidden = true;
+    collapseControlsButton.hidden = true;
+    expandControlsButton.hidden = false;
+    expandControlsButton.focus();
+  });
+  expandControlsButton.addEventListener('click', () => {
+    controlsPanel.hidden = false;
+    collapseControlsButton.hidden = false;
+    expandControlsButton.hidden = true;
+    collapseControlsButton.focus();
+  });
   modelSelect.addEventListener('change', () => {
     loadModel(modelSelect.value).catch(showError);
   });
@@ -130,16 +147,39 @@ async function main() {
     updateRangeOutputs();
     updateEffectParameterVisibility();
     updateShowControls();
+    updateMouseShowControls();
   });
   document.getElementById('art-mode').addEventListener('change', updateEffectParameterVisibility);
   const showToggle = document.getElementById('party');
+  const mouseShowToggle = document.getElementById('mouse-show');
   showToggle.addEventListener('change', () => {
     if (showToggle.checked) {
+      mouseShowToggle.checked = false;
+      updateMouseShowControls();
       showElapsedAtTempoChangeSeconds = 0;
       showTempoChangedAtSeconds = performance.now() / 1000;
       showTempo = readNumber('show-speed');
     }
     updateShowControls();
+  });
+  mouseShowToggle.addEventListener('change', () => {
+    if (mouseShowToggle.checked) {
+      showToggle.checked = false;
+      updateShowControls();
+    }
+    updateMouseShowControls();
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    const canvasBounds = canvas.getBoundingClientRect();
+    const panelBounds = document.getElementById('panel').getBoundingClientRect();
+    const visibleLeft = event.clientY < panelBounds.bottom
+      ? Math.min(canvasBounds.right, Math.max(canvasBounds.left, panelBounds.right))
+      : canvasBounds.left;
+    mouseShowX = Math.min(1, Math.max(0,
+      (event.clientX - visibleLeft) / Math.max(canvasBounds.right - visibleLeft, 1)));
+    mouseShowY = Math.min(1, Math.max(0,
+      (event.clientY - canvasBounds.top) / Math.max(canvasBounds.height, 1)));
+    updateMouseShowControls();
   });
   document.getElementById('show-speed').addEventListener('input', () => {
     if (!showToggle.checked) return;
@@ -155,6 +195,7 @@ async function main() {
   updateRangeOutputs();
   updateEffectParameterVisibility();
   updateShowControls();
+  updateMouseShowControls();
 
   const helpDialog = document.getElementById('help-dialog');
   document.getElementById('help-open').addEventListener('click', () => helpDialog.showModal());
@@ -325,6 +366,22 @@ function updateShowControls() {
   if (!enabled) document.getElementById('show-status').textContent = '';
 }
 
+function getMouseStageIndex() {
+  return Math.min(Math.floor(mouseShowX * SHOW_STAGES.length), SHOW_STAGES.length - 1);
+}
+
+function updateMouseShowControls() {
+  const enabled = document.getElementById('mouse-show').checked;
+  document.getElementById('mouse-show-controls').hidden = !enabled;
+  const status = document.getElementById('mouse-show-status');
+  if (!enabled) {
+    status.textContent = '';
+    return;
+  }
+  status.textContent =
+    `${SHOW_STAGES[getMouseStageIndex()].label} · Texture blend ${Math.round(mouseShowY * 100)}%`;
+}
+
 // -----------------------------------------------------------------------------
 // Drawing
 // -----------------------------------------------------------------------------
@@ -349,28 +406,38 @@ function render(timeMs) {
   const normalMatrix = mat3.normalFromMat4(mat3.create(), model);
 
   const seconds = timeMs / 1000;
-  const showEnabled = document.getElementById('party').checked;
-  const showTime = showEnabled
+  const timedShowEnabled = document.getElementById('party').checked;
+  const mouseShowEnabled = document.getElementById('mouse-show').checked;
+  const level4Enabled = timedShowEnabled || mouseShowEnabled;
+  const showTime = timedShowEnabled
     ? showElapsedAtTempoChangeSeconds +
       Math.max(0, seconds - showTempoChangedAtSeconds) * showTempo
     : seconds;
-  const stageIndex = showEnabled
+  const stageIndex = timedShowEnabled
     ? Math.floor(showTime / SHOW_STAGE_SECONDS) % SHOW_STAGES.length
-    : -1;
-  const showStage = showEnabled ? SHOW_STAGES[stageIndex] : null;
-  const stageProgress = showEnabled
+    : mouseShowEnabled ? getMouseStageIndex() : -1;
+  const showStage = level4Enabled ? SHOW_STAGES[stageIndex] : null;
+  const stageProgress = timedShowEnabled
     ? (showTime % SHOW_STAGE_SECONDS) / SHOW_STAGE_SECONDS
-    : 0;
-  const hue = showEnabled ? (showTime * 0.055 + stageIndex * 0.14) % 1 : 0;
+    : mouseShowEnabled ? mouseShowY : 0;
+  const hue = timedShowEnabled
+    ? (showTime * 0.055 + stageIndex * 0.14) % 1
+    : mouseShowEnabled ? mouseShowX : 0;
   const showColorA = hsvToRgb(hue, 0.9, 1);
   const showColorB = hsvToRgb((hue + 1 / 3) % 1, 0.85, 1);
   const showColorC = hsvToRgb((hue + 2 / 3) % 1, 0.85, 1);
-  const showPulse = 0.5 + 0.5 * Math.sin(showTime * 1.7);
-  const activeMode = showEnabled ? showStage.mode : Number(document.getElementById('art-mode').value);
+  const showPulse = timedShowEnabled
+    ? 0.5 + 0.5 * Math.sin(showTime * 1.7)
+    : 0.5 + 0.5 * Math.sin(showTime * 1.7 + mouseShowX * 2 * Math.PI);
+  const activeMode = level4Enabled ? showStage.mode : Number(document.getElementById('art-mode').value);
 
-  if (showEnabled) {
-    const showStatus = document.getElementById('show-status');
-    const statusText = `ACT ${stageIndex + 1}/${SHOW_STAGES.length}: ${showStage.label}`;
+  if (level4Enabled) {
+    const showStatus = document.getElementById(
+      timedShowEnabled ? 'show-status' : 'mouse-show-status',
+    );
+    const statusText = timedShowEnabled
+      ? `ACT ${stageIndex + 1}/${SHOW_STAGES.length}: ${showStage.label}`
+      : `${showStage.label} · Texture blend ${Math.round(stageProgress * 100)}%`;
     if (showStatus.textContent !== statusText) showStatus.textContent = statusText;
   }
 
@@ -385,19 +452,19 @@ function render(timeMs) {
   gl.uniform1f(uniforms.uTime, showTime % TIME_WRAP_SECONDS);
 
   // --- Texture ---
-  const textureA = showEnabled
+  const textureA = level4Enabled
     ? currentModel.texture
     : document.getElementById('texture-a').value === 'paper'
       ? paperTexture
       : currentModel.texture;
-  const textureB = showEnabled
+  const textureB = level4Enabled
     ? paperTexture
     : document.getElementById('texture-b').value === 'paper'
       ? paperTexture
       : currentModel.texture;
-  const textureBlend = showEnabled
+  const textureBlend = timedShowEnabled
     ? 0.5 - 0.5 * Math.cos(stageProgress * 2 * Math.PI)
-    : readNumber('texture-blend');
+    : mouseShowEnabled ? stageProgress : readNumber('texture-blend');
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, textureA);
   gl.uniform1i(uniforms.uTextureA, 0);
@@ -413,65 +480,73 @@ function render(timeMs) {
   const pointEnabled = document.getElementById('point-enabled').checked;
   const spotEnabled = document.getElementById('spot-enabled').checked;
   const pointAngle = showTime * 0.72;
-  const pointPosition = showEnabled
+  const pointPosition = timedShowEnabled
     ? [2.4 * Math.cos(pointAngle),
        1.4 + 0.8 * Math.sin(showTime * 0.56),
        2.4 * Math.sin(pointAngle)]
-    : [readNumber('point-x'), readNumber('point-y'), readNumber('point-z')];
+    : mouseShowEnabled
+      ? [-(mouseShowX - 0.5) * 4.8, 1.4 + (0.5 - mouseShowY) * 2.4, -2.2]
+      : [readNumber('point-x'), readNumber('point-y'), readNumber('point-z')];
   const cameraPosition = camera.getPosition();
   const directionAngle = showTime * 0.24;
-  const direction = showEnabled
+  const direction = timedShowEnabled
     ? [Math.cos(directionAngle), 0.55, Math.sin(directionAngle)]
-    : [0.35, 0.75, 0.55];
+    : mouseShowEnabled
+      ? [Math.cos(mouseShowX * 2 * Math.PI), 0.55, Math.sin(mouseShowX * 2 * Math.PI)]
+      : [0.35, 0.75, 0.55];
 
   gl.uniform3fv(uniforms.uCameraPosition, cameraPosition);
   gl.uniform3fv(uniforms.uDirLightDirection, direction);
   gl.uniform3fv(uniforms.uDirLightColor,
-    showEnabled ? showColorA : hexToRgb(document.getElementById('dir-color').value));
+    level4Enabled ? showColorA : hexToRgb(document.getElementById('dir-color').value));
   gl.uniform1f(uniforms.uDirLightIntensity,
-    showEnabled ? 0.45 + 0.8 * showPulse
+    level4Enabled ? 0.45 + 0.8 * showPulse
       : directionalEnabled ? readNumber('dir-intensity') : 0);
   gl.uniform3fv(uniforms.uPointLightPosition, pointPosition);
   gl.uniform3fv(uniforms.uPointLightColor,
-    showEnabled ? showColorB : hexToRgb(document.getElementById('point-color').value));
+    level4Enabled ? showColorB : hexToRgb(document.getElementById('point-color').value));
   gl.uniform1f(uniforms.uPointLightIntensity,
-    showEnabled ? 0.3 + 0.9 * (1 - showPulse)
+    level4Enabled ? 0.3 + 0.9 * (1 - showPulse)
       : pointEnabled ? readNumber('point-intensity') : 0);
   gl.uniform3fv(uniforms.uAmbientColor,
-    showEnabled ? showColorC.map((component) => component * 0.3)
+    level4Enabled ? showColorC.map((component) => component * 0.3)
       : hexToRgb(document.getElementById('ambient-color').value));
   gl.uniform1f(uniforms.uAmbientIntensity,
-    showEnabled ? 0.12 + 0.18 * showPulse
+    level4Enabled ? 0.12 + 0.18 * showPulse
       : ambientEnabled ? readNumber('ambient-intensity') : 0);
   gl.uniform3fv(uniforms.uUserColor,
-    showEnabled ? showColorA : hexToRgb(document.getElementById('user-color').value));
+    level4Enabled ? showColorA : hexToRgb(document.getElementById('user-color').value));
   gl.uniform1f(uniforms.uShininess, readNumber('shininess'));
   gl.uniform1f(uniforms.uSpecularStrength, readNumber('specular'));
   gl.uniform1f(uniforms.uTextureBlend, textureBlend);
-  gl.uniform1f(uniforms.uParty, showEnabled ? 1 : 0);
+  gl.uniform1f(uniforms.uParty, level4Enabled ? 1 : 0);
   gl.uniform1f(uniforms.uDarkThreshold,
-    showEnabled ? 0.16 + 0.3 * (0.5 + 0.5 * Math.sin(showTime * 0.62))
-      : readNumber('dark-threshold'));
+    timedShowEnabled ? 0.16 + 0.3 * (0.5 + 0.5 * Math.sin(showTime * 0.62))
+      : mouseShowEnabled ? 0.16 + 0.3 * mouseShowY
+        : readNumber('dark-threshold'));
   gl.uniform3fv(uniforms.uBaryColorA,
-    showEnabled ? showColorA : hexToRgb(document.getElementById('bary-color-a').value));
+    level4Enabled ? showColorA : hexToRgb(document.getElementById('bary-color-a').value));
   gl.uniform3fv(uniforms.uBaryColorB,
-    showEnabled ? showColorB : hexToRgb(document.getElementById('bary-color-b').value));
+    level4Enabled ? showColorB : hexToRgb(document.getElementById('bary-color-b').value));
   gl.uniform3fv(uniforms.uBaryColorC,
-    showEnabled ? showColorC : hexToRgb(document.getElementById('bary-color-c').value));
+    level4Enabled ? showColorC : hexToRgb(document.getElementById('bary-color-c').value));
   gl.uniform1f(uniforms.uBaryThreshold,
-    showEnabled ? 0.38 + 0.45 * (0.5 + 0.5 * Math.sin(showTime * 0.48))
-      : readNumber('bary-threshold'));
+    timedShowEnabled ? 0.38 + 0.45 * (0.5 + 0.5 * Math.sin(showTime * 0.48))
+      : mouseShowEnabled ? 0.38 + 0.45 * mouseShowY
+        : readNumber('bary-threshold'));
   gl.uniform1f(uniforms.uBaryStrength,
-    showEnabled ? 0.92 : readNumber('bary-strength'));
+    level4Enabled ? 0.92 : readNumber('bary-strength'));
   gl.uniform1f(uniforms.uBaryEdges,
     document.getElementById('bary-edges').checked ? 1 : 0);
 
   const spotAngle = showTime * 0.55;
-  const spotPosition = showEnabled
+  const spotPosition = timedShowEnabled
     ? [3.2 * Math.cos(spotAngle),
        2.4 + 0.45 * Math.sin(showTime * 0.8),
        3.2 * Math.sin(spotAngle)]
-    : [readNumber('spot-x'), readNumber('spot-y'), readNumber('spot-z')];
+    : mouseShowEnabled
+      ? [(mouseShowX - 0.5) * 5, 1.8 + (0.5 - mouseShowY) * 3, 3.2]
+      : [readNumber('spot-x'), readNumber('spot-y'), readNumber('spot-z')];
   const spotDirectionToCenter = [
     -spotPosition[0],
     -spotPosition[1] * 0.45,
@@ -482,12 +557,12 @@ function render(timeMs) {
     ? spotDirectionToCenter.map((component) => component / spotLength)
     : [0, -1, 0];
   const selectedSpotColor = hexToRgb(document.getElementById('spot-color').value);
-  const spotColor = showEnabled ? showColorC : selectedSpotColor;
+  const spotColor = level4Enabled ? showColorC : selectedSpotColor;
   gl.uniform3fv(uniforms.uSpotLightPosition, spotPosition);
   gl.uniform3fv(uniforms.uSpotLightDirection, spotDirection);
   gl.uniform3fv(uniforms.uSpotLightColor, spotColor);
   gl.uniform1f(uniforms.uSpotLightIntensity,
-    showEnabled ? 0.45 + 1.0 * showPulse
+    level4Enabled ? 0.45 + 1.0 * showPulse
       : spotEnabled ? readNumber('spot-intensity') : 0);
 
   // --- Draw ---

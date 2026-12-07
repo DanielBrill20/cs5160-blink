@@ -11,24 +11,54 @@
       color: #e8e5dc;
       background: #141715;
       accent-color: #c99a5c;
+      --shelf-width: min(320px, calc(100vw - 48px));
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; height: 100%; overflow: hidden; background: #141715; }
     #canvas { display: block; width: 100%; height: 100%; touch-action: none; }
     #panel {
-      position: absolute;
-      top: 12px;
-      left: 12px;
-      width: min(320px, calc(100vw - 24px));
-      max-height: calc(100dvh - 24px);
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: var(--shelf-width);
+      max-height: 100dvh;
       overflow-y: auto;
       padding: 13px;
       border: 1px solid #41463f;
-      border-radius: 12px;
+      border-left: 0;
+      border-radius: 0 12px 12px 0;
       background: rgba(29, 33, 30, 0.97);
       box-shadow: 0 12px 34px rgba(0, 0, 0, 0.38);
       scrollbar-color: #555b50 transparent;
       scrollbar-width: thin;
+    }
+    #panel[hidden] { display: none; }
+    .shelf-handle {
+      position: fixed;
+      z-index: 3;
+      top: 50%;
+      display: grid;
+      place-items: center;
+      width: 24px;
+      height: 48px;
+      min-height: 48px;
+      padding: 0;
+      transform: translateY(-50%);
+      border-radius: 0 8px 8px 0;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      font-size: 17px;
+      line-height: 1;
+      text-align: center;
+    }
+    .shelf-handle span { transform: translateY(-2px); }
+    .shelf-handle[hidden] { display: none; }
+    #controls-collapse {
+      left: var(--shelf-width);
+      margin-left: -1px;
+      border-left: 0;
+    }
+    #controls-expand {
+      left: 0;
+      border-left: 0;
     }
     .brand { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; }
     .brand-mark {
@@ -224,10 +254,10 @@
       font-family: ui-monospace, monospace;
     }
     @media (max-width: 520px) {
-      #panel { top: 8px; left: 8px; width: min(320px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); }
+      :root { --shelf-width: min(320px, calc(100vw - 52px)); }
     }
     @media (max-height: 700px) {
-      #panel { top: 8px; max-height: calc(100dvh - 16px); padding: 10px; }
+      #panel { padding: 10px; }
       .brand { margin-bottom: 8px; }
       .brand-mark { width: 30px; height: 30px; }
       #status { min-height: 21px; }
@@ -398,6 +428,14 @@
             </div>
             <div id="show-status" class="show-status" role="status" aria-live="polite"></div>
           </div>
+          <div class="toggle-row">
+            <span>Mouse-reactive light + texture</span>
+            <label class="switch"><input id="mouse-show" type="checkbox" aria-label="Enable mouse-reactive light and texture mode"><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
+          <div id="mouse-show-controls" class="effect-parameters" hidden>
+            <div class="show-status">Move across the canvas: horizontal movement selects the effect and color; vertical movement steers the lights and blends toward paper.</div>
+            <div id="mouse-show-status" class="show-status" role="status" aria-live="polite"></div>
+          </div>
         </div>
       </div>
     </details>
@@ -434,6 +472,8 @@
       </div>
     </details>
   </div>
+  <button id="controls-collapse" class="shelf-handle" type="button" title="Collapse controls shelf" aria-label="Collapse controls shelf" aria-controls="panel" aria-expanded="true"><span aria-hidden="true">‹</span></button>
+  <button id="controls-expand" class="shelf-handle" type="button" title="Expand controls shelf" aria-label="Expand controls shelf" aria-controls="panel" aria-expanded="false" hidden><span aria-hidden="true">›</span></button>
 
   <dialog id="help-dialog" aria-labelledby="help-title">
     <div class="help-header">
@@ -443,6 +483,8 @@
       </div>
       <button id="help-close" class="secondary" type="button">Close</button>
     </div>
+    <h3>Controls menu</h3>
+    <p>Use the arrow tab on the shelf’s right edge to collapse it and reveal more of the scene. Select the tab on the left edge to reopen the shelf.</p>
     <h3>Navigate</h3>
     <ul>
       <li>Left-drag on the canvas to orbit around the model.</li>
@@ -452,11 +494,18 @@
     <h3>Choose a scene</h3>
     <p>Use the scene menu to switch between Spot the cow and the Utah teapot. Changing the model resets the camera to frame it.</p>
     <h3>Lighting &amp; Effects</h3>
-    <p>Expand <strong>Lighting &amp; Effects</strong> to turn each light on or off, change its color and intensity, or change position. Only the point light and spotlight have editable positions. The spotlight points toward the model.</p>
-    <p>Choose an artistic effect and its parameters in the same section. The timed light + texture show cycles through Neon rim, Prismatic bands, Dark-fragment recolor, and Barycentric regions while animating the lights and blending the model texture with paper. Adjust its tempo while running. The show temporarily drives the effect, lights, and texture blend; your manual settings return when it is off.</p>
-    <p>Dark-fragment recolor substitutes your effect color below a luminance threshold. Barycentric regions tint corner-near areas of each triangle using three chosen colors, a region threshold, and color strength. Triangle outlines can be toggled to make the mesh faces easier to see.</p>
+    <ul>
+      <li>Expand <strong>Lighting &amp; Effects</strong> to switch each light on or off and adjust its color and intensity. Point light and spotlight positions are editable; the spotlight aims toward the model.</li>
+      <li>Choose an artistic effect and adjust its parameters here. Dark-fragment recolor replaces dark areas with your chosen color. Barycentric regions color areas near each triangle corner; adjust its colors and threshold, and toggle triangle outlines.</li>
+    </ul>
+    <h3>Light + Texture Shows</h3>
+    <ul>
+      <li><strong>Timed light + texture show:</strong> cycles through Neon rim, Prismatic bands, Dark-fragment recolor, and Barycentric regions while animating lights and blending between the model and paper textures. Adjust the tempo while it runs.</li>
+      <li><strong>Mouse-reactive light + texture:</strong> move horizontally across the visible canvas to select an effect and color; move vertically to steer the lights and blend toward paper.</li>
+      <li>Only one show can run at a time. Turning it off restores your manual effect, lighting, and texture settings.</li>
+    </ul>
     <h3>Material &amp; Texture</h3>
-    <p>In <strong>Material &amp; Texture</strong>, adjust shininess and specular strength, choose textures A and B, and blend from A (0%) to B (100%). Low shininess gives broad, soft highlights; high shininess makes them tighter.</p>
+    <p>In <strong>Material &amp; Texture</strong>, adjust shininess and specular strength, choose Model or Paper for textures A and B, then blend from A (0%) to B (100%). Low shininess gives broad, soft highlights; high shininess makes them tighter.</p>
     <h3>Reset controls</h3>
     <p><strong>Reset settings</strong> restores the visual controls without changing the selected model or camera. <strong>Reset view</strong> changes only the camera.</p>
     <h3>Credits</h3>

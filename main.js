@@ -71,12 +71,13 @@ async function main() {
     'uModel', 'uView', 'uProjection', 'uNormalMatrix',
     'uTextureA', 'uTextureB', 'uHasTexture', 'uFallbackColor', 'uTime',
     'uCameraPosition',
-    'uDirLightDirection', 'uDirLightColor',
-    'uPointLightPosition', 'uPointLightColor',
-    'uAmbientColor', 'uUserColor',
+    'uDirLightDirection', 'uDirLightColor', 'uDirLightIntensity',
+    'uPointLightPosition', 'uPointLightColor', 'uPointLightIntensity',
+    'uAmbientColor', 'uAmbientIntensity', 'uUserColor',
     'uShininess', 'uSpecularStrength', 'uTextureBlend',
     'uParty',
     'uSpotLightPosition', 'uSpotLightDirection', 'uSpotLightColor',
+    'uSpotLightIntensity',
   ];
   for (const mode of [0, 1, 2, 3]) {
     const fragmentVariant = fragmentSource.replace(
@@ -123,6 +124,7 @@ async function main() {
   document.getElementById('help-open').addEventListener('click', () => helpDialog.showModal());
   document.getElementById('help-close').addEventListener('click', () => helpDialog.close());
 
+  const panel = document.getElementById('panel');
   const controlSections = Array.from(document.querySelectorAll('#panel details.section'));
   for (const section of controlSections) {
     section.addEventListener('toggle', () => {
@@ -130,6 +132,9 @@ async function main() {
         for (const otherSection of controlSections) {
           if (otherSection !== section) otherSection.open = false;
         }
+        panel.classList.toggle('lighting-expanded', section.id === 'lighting-section');
+      } else if (!controlSections.some((otherSection) => otherSection.open)) {
+        panel.classList.remove('lighting-expanded');
       }
     });
   }
@@ -285,6 +290,10 @@ function render(timeMs) {
 
   const seconds = timeMs / 1000;
   const partyEnabled = document.getElementById('party').checked;
+  const directionalEnabled = document.getElementById('dir-enabled').checked;
+  const ambientEnabled = document.getElementById('ambient-enabled').checked;
+  const pointEnabled = document.getElementById('point-enabled').checked;
+  const spotEnabled = document.getElementById('spot-enabled').checked;
   const pointPosition = [
     readNumber('point-x'),
     readNumber('point-y'),
@@ -296,11 +305,17 @@ function render(timeMs) {
   gl.uniform3fv(uniforms.uDirLightDirection, [0.35, 0.75, 0.55]);
   gl.uniform3fv(uniforms.uDirLightColor,
     hexToRgb(document.getElementById('dir-color').value));
+  gl.uniform1f(uniforms.uDirLightIntensity,
+    directionalEnabled ? readNumber('dir-intensity') : 0);
   gl.uniform3fv(uniforms.uPointLightPosition, pointPosition);
   gl.uniform3fv(uniforms.uPointLightColor,
     hexToRgb(document.getElementById('point-color').value));
+  gl.uniform1f(uniforms.uPointLightIntensity,
+    pointEnabled ? readNumber('point-intensity') : 0);
   gl.uniform3fv(uniforms.uAmbientColor,
     hexToRgb(document.getElementById('ambient-color').value));
+  gl.uniform1f(uniforms.uAmbientIntensity,
+    ambientEnabled ? readNumber('ambient-intensity') : 0);
   gl.uniform3fv(uniforms.uUserColor,
     hexToRgb(document.getElementById('user-color').value));
   gl.uniform1f(uniforms.uShininess, readNumber('shininess'));
@@ -311,22 +326,28 @@ function render(timeMs) {
   const partyAngle = seconds * 0.8;
   const spotPosition = partyEnabled
     ? [3.2 * Math.cos(partyAngle), 2.4, 3.2 * Math.sin(partyAngle)]
-    : [3.0, 2.5, 3.0];
-  const spotDirection = [
+    : [readNumber('spot-x'), readNumber('spot-y'), readNumber('spot-z')];
+  const spotDirectionToCenter = [
     -spotPosition[0],
     -spotPosition[1] * 0.45,
     -spotPosition[2],
   ];
-  const spotLength = Math.hypot(...spotDirection);
+  const spotLength = Math.hypot(...spotDirectionToCenter);
+  const spotDirection = spotLength > 0.0001
+    ? spotDirectionToCenter.map((component) => component / spotLength)
+    : [0, -1, 0];
+  const selectedSpotColor = hexToRgb(document.getElementById('spot-color').value);
+  const partyColor = partyEnabled
+    ? [0.3 + 0.7 * Math.abs(Math.sin(seconds * 1.3)),
+       0.3 + 0.7 * Math.abs(Math.sin(seconds * 1.7)),
+       0.3 + 0.7 * Math.abs(Math.sin(seconds * 2.1))]
+    : [1, 1, 1];
+  const spotColor = selectedSpotColor.map((component, index) => component * partyColor[index]);
   gl.uniform3fv(uniforms.uSpotLightPosition, spotPosition);
-  gl.uniform3fv(uniforms.uSpotLightDirection,
-    spotDirection.map((component) => component / spotLength));
-  gl.uniform3fv(uniforms.uSpotLightColor,
-    partyEnabled
-      ? [0.3 + 0.7 * Math.abs(Math.sin(seconds * 1.3)),
-         0.3 + 0.7 * Math.abs(Math.sin(seconds * 1.7)),
-         0.3 + 0.7 * Math.abs(Math.sin(seconds * 2.1))]
-      : [1.0, 0.35, 0.8]);
+  gl.uniform3fv(uniforms.uSpotLightDirection, spotDirection);
+  gl.uniform3fv(uniforms.uSpotLightColor, spotColor);
+  gl.uniform1f(uniforms.uSpotLightIntensity,
+    spotEnabled ? readNumber('spot-intensity') : 0);
 
   // --- Draw ---
   gl.bindVertexArray(currentModel.vao);

@@ -49,6 +49,7 @@
     .author { margin-top: 2px; color: #aeb2a7; font-size: 11px; }
     .field-label, .range-heading { color: #b6b9ae; font-size: 10px; font-weight: 650; }
     .model-field { display: grid; gap: 4px; }
+    .top-controls { display: grid; gap: 8px; }
     select {
       width: 100%;
       min-width: 0;
@@ -119,6 +120,21 @@
     .section[open] summary::after { content: "−"; }
     .section-tag { margin-left: auto; margin-right: 9px; color: #969d90; font-size: 9px; font-weight: 500; }
     .section-content { display: grid; gap: 8px; padding: 0 0 11px; }
+    .light-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    .light-card {
+      display: grid;
+      align-content: start;
+      gap: 5px;
+      min-width: 0;
+      padding: 7px;
+      border: 1px solid #3c423b;
+      border-radius: 6px;
+      background: #232823;
+    }
+    .light-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+    .light-name { color: #e0ddd3; font-size: 10px; font-weight: 700; }
+    .light-controls { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: end; gap: 7px; }
+    .color-chip { display: grid; justify-items: start; gap: 2px; color: #aeb2a7; font-size: 9px; }
     .color-row, .toggle-row {
       display: flex;
       align-items: center;
@@ -137,19 +153,39 @@
       background: #252a25;
       cursor: pointer;
     }
+    .light-card input[type="color"] { width: 32px; height: 20px; }
     .range-control { display: grid; gap: 3px; }
     .range-heading { display: flex; justify-content: space-between; gap: 8px; }
     output { color: #d6ad73; font-variant-numeric: tabular-nums; }
     input[type="range"] { width: 100%; height: 13px; margin: 0; cursor: pointer; }
+    .light-position { display: grid; gap: 3px; padding-top: 4px; border-top: 1px solid #3c423b; }
+    .position-heading { color: #b6b9ae; font-size: 9px; font-weight: 650; }
+    .position-fields { display: grid; gap: 2px; }
+    .position-fields > div { display: grid; grid-template-columns: 10px 24px minmax(0, 1fr); align-items: center; min-width: 0; gap: 4px; }
+    .position-fields label { color: #aeb2a7; font-size: 9px; }
+    .position-fields input[type="range"] { min-width: 0; height: 11px; }
     .select-control { display: grid; gap: 4px; }
     .texture-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
     .texture-pair select { min-height: 30px; font-size: 10px; }
-    .toggle-row small { display: block; color: #999f94; font-size: 9px; font-weight: 400; }
-    input[type="checkbox"] { width: 15px; height: 15px; margin: 0; accent-color: #c99a5c; }
-    .credits { border-top: 1px solid #3c423b; padding-top: 8px; }
-    .credits summary { color: #aab0a5; cursor: pointer; font-size: 10px; }
-    .credits p { margin: 6px 0 0; color: #999f94; font-size: 9px; }
-    .credits a { color: #d5ad72; }
+    .effect-controls { display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; gap: 8px; }
+    .effect-controls .color-row { min-height: 32px; }
+    .switch { position: relative; display: inline-flex; width: 30px; height: 17px; flex: 0 0 auto; cursor: pointer; }
+    .switch input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .switch-track { width: 100%; height: 100%; border: 1px solid #555b50; border-radius: 99px; background: #41463f; transition: background-color 120ms ease; }
+    .switch-track::after {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #c9c9bd;
+      content: "";
+      transition: transform 120ms ease;
+    }
+    .switch input:checked + .switch-track { border-color: #87976f; background: #71845d; }
+    .switch input:checked + .switch-track::after { transform: translateX(13px); background: #f3f0e5; }
+    .switch input:focus-visible + .switch-track { outline: 2px solid #d5ad72; outline-offset: 2px; }
     #help-dialog {
       width: min(520px, calc(100vw - 32px));
       max-height: calc(100dvh - 32px);
@@ -187,6 +223,28 @@
     @media (max-width: 520px) {
       #panel { top: 8px; left: 8px; width: min(320px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); }
     }
+    @media (max-height: 700px) {
+      #panel { top: 8px; max-height: calc(100dvh - 16px); padding: 10px; }
+      .brand { margin-bottom: 8px; }
+      .brand-mark { width: 30px; height: 30px; }
+      #status { min-height: 21px; }
+      .button-row { margin-top: 6px; }
+      .section summary { min-height: 30px; }
+      .section-content { gap: 6px; padding-bottom: 8px; }
+      .light-grid { gap: 5px; }
+      .light-card { gap: 4px; padding: 6px; }
+    }
+    @media (max-height: 500px) {
+      #panel.lighting-expanded { padding: 7px; }
+      #panel.lighting-expanded .brand { margin-bottom: 5px; }
+      #panel.lighting-expanded .brand-mark { width: 27px; height: 27px; }
+      #panel.lighting-expanded .author, #panel.lighting-expanded #status { display: none; }
+      #panel.lighting-expanded .section summary { min-height: 25px; }
+      #panel.lighting-expanded .section-content { gap: 4px; padding-bottom: 5px; }
+      #panel.lighting-expanded .light-card { gap: 3px; padding: 4px; }
+      #panel.lighting-expanded .position-fields { gap: 1px; }
+      #panel.lighting-expanded .effect-controls { gap: 5px; }
+    }
   </style>
 </head>
 <body>
@@ -203,36 +261,114 @@
       <button id="help-open" class="help-button" type="button" aria-haspopup="dialog" aria-controls="help-dialog">Help</button>
     </header>
 
-    <div class="model-field">
-      <label class="field-label" for="model-select">SCENE MODEL</label>
-      <select id="model-select">
-        <option value="spot" selected>Spot the cow</option>
-        <option value="teapot">Utah teapot</option>
-      </select>
-    </div>
-    <div class="button-row">
-      <button id="reset-view" type="button">Reset view</button>
-      <button id="reset-settings" class="secondary" type="button" title="Restore visual controls without changing the model or camera view">Reset settings</button>
+    <div class="top-controls">
+      <div class="model-field">
+        <label class="field-label" for="model-select">SCENE MODEL</label>
+        <select id="model-select">
+          <option value="spot" selected>Spot the cow</option>
+          <option value="teapot">Utah teapot</option>
+        </select>
+      </div>
+      <div class="button-row">
+        <button id="reset-view" type="button">Reset view</button>
+        <button id="reset-settings" class="secondary" type="button" title="Restore visual controls without changing the model or camera view">Reset settings</button>
+      </div>
     </div>
     <div id="status" aria-live="polite"></div>
-    <details class="section">
-      <summary>Lighting &amp; material <span class="section-tag">3 LIGHTS</span></summary>
+    <details class="section" id="lighting-section">
+      <summary>Lighting &amp; Effects <span class="section-tag">3 LIGHTS + AMBIENT</span></summary>
       <div class="section-content">
-        <label class="color-row" for="dir-color">Directional light <input id="dir-color" type="color" value="#fff2d5"></label>
-        <label class="color-row" for="ambient-color">Ambient light <input id="ambient-color" type="color" value="#4b5269"></label>
-        <label class="color-row" for="point-color">Point light <input id="point-color" type="color" value="#62d6ff"></label>
-        <div class="range-control">
-          <div class="range-heading"><label for="point-x">Point position X</label><output id="point-x-value">2.0</output></div>
-          <input id="point-x" type="range" min="-3" max="3" step="0.1" value="2">
+        <div class="light-grid">
+          <div class="light-card">
+            <div class="light-head">
+              <span class="light-name">Directional</span>
+              <label class="switch"><input id="dir-enabled" type="checkbox" checked aria-label="Enable directional light"><span class="switch-track" aria-hidden="true"></span></label>
+            </div>
+            <div class="light-controls">
+              <label class="color-chip" for="dir-color">Color<input id="dir-color" type="color" value="#fff2d5"></label>
+              <div class="range-control">
+                <div class="range-heading"><label for="dir-intensity">Intensity</label><output id="dir-intensity-value">1.00</output></div>
+                <input id="dir-intensity" type="range" min="0" max="2" step="0.05" value="1">
+              </div>
+            </div>
+          </div>
+          <div class="light-card">
+            <div class="light-head">
+              <span class="light-name">Ambient</span>
+              <label class="switch"><input id="ambient-enabled" type="checkbox" checked aria-label="Enable ambient light"><span class="switch-track" aria-hidden="true"></span></label>
+            </div>
+            <div class="light-controls">
+              <label class="color-chip" for="ambient-color">Color<input id="ambient-color" type="color" value="#4b5269"></label>
+              <div class="range-control">
+                <div class="range-heading"><label for="ambient-intensity">Intensity</label><output id="ambient-intensity-value">1.00</output></div>
+                <input id="ambient-intensity" type="range" min="0" max="2" step="0.05" value="1">
+              </div>
+            </div>
+          </div>
+          <div class="light-card">
+            <div class="light-head">
+              <span class="light-name">Point</span>
+              <label class="switch"><input id="point-enabled" type="checkbox" checked aria-label="Enable point light"><span class="switch-track" aria-hidden="true"></span></label>
+            </div>
+            <div class="light-controls">
+              <label class="color-chip" for="point-color">Color<input id="point-color" type="color" value="#62d6ff"></label>
+              <div class="range-control">
+                <div class="range-heading"><label for="point-intensity">Intensity</label><output id="point-intensity-value">1.00</output></div>
+                <input id="point-intensity" type="range" min="0" max="2" step="0.05" value="1">
+              </div>
+            </div>
+            <div class="light-position" role="group" aria-labelledby="point-position-label">
+              <span id="point-position-label" class="position-heading">Position</span>
+              <div class="position-fields">
+                <div><label for="point-x">X</label><output id="point-x-value">2.0</output><input id="point-x" type="range" min="-3" max="3" step="0.1" value="2"></div>
+                <div><label for="point-y">Y</label><output id="point-y-value">2.0</output><input id="point-y" type="range" min="-3" max="3" step="0.1" value="2"></div>
+                <div><label for="point-z">Z</label><output id="point-z-value">2.0</output><input id="point-z" type="range" min="-3" max="3" step="0.1" value="2"></div>
+              </div>
+            </div>
+          </div>
+          <div class="light-card">
+            <div class="light-head">
+              <span class="light-name">Spotlight</span>
+              <label class="switch"><input id="spot-enabled" type="checkbox" checked aria-label="Enable spotlight"><span class="switch-track" aria-hidden="true"></span></label>
+            </div>
+            <div class="light-controls">
+              <label class="color-chip" for="spot-color">Color<input id="spot-color" type="color" value="#ff59cc"></label>
+              <div class="range-control">
+                <div class="range-heading"><label for="spot-intensity">Intensity</label><output id="spot-intensity-value">1.00</output></div>
+                <input id="spot-intensity" type="range" min="0" max="2" step="0.05" value="1">
+              </div>
+            </div>
+            <div class="light-position" role="group" aria-labelledby="spot-position-label">
+              <span id="spot-position-label" class="position-heading">Position</span>
+              <div class="position-fields">
+                <div><label for="spot-x">X</label><output id="spot-x-value">3.0</output><input id="spot-x" type="range" min="-4" max="4" step="0.1" value="3"></div>
+                <div><label for="spot-y">Y</label><output id="spot-y-value">2.5</output><input id="spot-y" type="range" min="-4" max="4" step="0.1" value="2.5"></div>
+                <div><label for="spot-z">Z</label><output id="spot-z-value">3.0</output><input id="spot-z" type="range" min="-4" max="4" step="0.1" value="3"></div>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="range-control">
-          <div class="range-heading"><label for="point-y">Point position Y</label><output id="point-y-value">2.0</output></div>
-          <input id="point-y" type="range" min="-3" max="3" step="0.1" value="2">
+        <div class="effect-controls">
+          <label class="select-control" for="art-mode"><span class="field-label">ARTISTIC EFFECT</span>
+            <select id="art-mode">
+              <option value="0">Classic Phong</option>
+              <option value="1">Neon rim</option>
+              <option value="2">Prismatic bands</option>
+              <option value="3">Shadow recolor</option>
+            </select>
+          </label>
+          <label class="color-row" for="user-color">Effect color <input id="user-color" type="color" value="#ffcf40"></label>
+          <div class="toggle-row">
+            <span>Timed light party</span>
+            <label class="switch"><input id="party" type="checkbox" aria-label="Enable timed light party"><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
         </div>
-        <div class="range-control">
-          <div class="range-heading"><label for="point-z">Point position Z</label><output id="point-z-value">2.0</output></div>
-          <input id="point-z" type="range" min="-3" max="3" step="0.1" value="2">
-        </div>
+      </div>
+    </details>
+
+    <details class="section">
+      <summary>Material &amp; Texture <span class="section-tag">SURFACE</span></summary>
+      <div class="section-content">
         <div class="range-control">
           <div class="range-heading"><label for="shininess">Shininess</label><output id="shininess-value">48</output></div>
           <input id="shininess" type="range" min="1" max="128" step="1" value="48">
@@ -241,12 +377,6 @@
           <div class="range-heading"><label for="specular">Specular strength</label><output id="specular-value">0.85</output></div>
           <input id="specular" type="range" min="0" max="2" step="0.05" value="0.85">
         </div>
-      </div>
-    </details>
-
-    <details class="section">
-      <summary>Texture &amp; effects <span class="section-tag">ART MODES</span></summary>
-      <div class="section-content">
         <div class="texture-pair">
           <label class="select-control"><span class="field-label">TEXTURE A</span>
             <select id="texture-a">
@@ -265,27 +395,7 @@
           <div class="range-heading"><label for="texture-blend">Texture blend</label><output id="texture-blend-value">0%</output></div>
           <input id="texture-blend" type="range" min="0" max="1" step="0.01" value="0">
         </div>
-        <label class="select-control" for="art-mode"><span class="field-label">FRAGMENT EFFECT</span>
-          <select id="art-mode">
-            <option value="0">Classic Phong</option>
-            <option value="1">Neon rim</option>
-            <option value="2">Prismatic bands</option>
-            <option value="3">Shadow recolor</option>
-          </select>
-        </label>
-        <label class="color-row" for="user-color">Effect color <input id="user-color" type="color" value="#ffcf40"></label>
-        <label class="toggle-row" for="party">
-          <span>Timed light party<small>Animate the spotlight and color</small></span>
-          <input id="party" type="checkbox">
-        </label>
       </div>
-    </details>
-
-    <details class="credits">
-      <summary>Model &amp; texture credits</summary>
-      <p>Spot: Keenan Crane, public domain
-        (<a href="https://www.cs.cmu.edu/~kmcrane/Projects/ModelRepository/" target="_blank" rel="noopener">model repository</a>).
-        Teapot and bricks: University of Utah CS 4600 (Cem Yuksel); Martin Newell's 1975 Utah teapot.</p>
     </details>
   </div>
 
@@ -305,16 +415,16 @@
     </ul>
     <h3>Choose a scene</h3>
     <p>Use the scene menu to switch between Spot the cow and the Utah teapot. Changing the model resets the camera to frame it.</p>
-    <h3>Lighting and material</h3>
-    <p>Expand the lighting section to change the directional, ambient, and point-light colors; move the point light on X, Y, and Z; and adjust shininess and specular strength. Low shininess gives broad, soft highlights; high shininess makes them tighter.</p>
-    <h3>Textures and effects</h3>
-    <ul>
-      <li>Choose a model texture or paper for Texture A and B. The blend slider mixes A (0%) through B (100%).</li>
-      <li>Choose Classic Phong, Neon rim, Prismatic bands, or Shadow recolor. Effect color controls the user-selected color used by the artistic effects.</li>
-      <li>Enable Timed light party to animate the spotlight and color.</li>
-    </ul>
+    <h3>Lighting &amp; Effects</h3>
+    <p>Expand <strong>Lighting &amp; Effects</strong> to turn each light on or off, change its color and intensity, or change position. Only the point light and spotlight have editable positions. The spotlight points toward the model.</p>
+    <p>Choose an artistic effect and its color in the same section. Timed light party animates the spotlight position and color; its on/off switch and intensity still apply.</p>
+    <p>The effects are Classic Phong, Neon rim, Prismatic bands, and Shadow recolor. The effect color is used by Neon rim and Shadow recolor.</p>
+    <h3>Material &amp; Texture</h3>
+    <p>In <strong>Material &amp; Texture</strong>, adjust shininess and specular strength, choose textures A and B, and blend from A (0%) to B (100%). Low shininess gives broad, soft highlights; high shininess makes them tighter.</p>
     <h3>Reset controls</h3>
     <p><strong>Reset settings</strong> restores the visual controls without changing the selected model or camera. <strong>Reset view</strong> changes only the camera.</p>
+    <h3>Credits</h3>
+    <p>Spot: Keenan Crane, public domain (<a href="https://www.cs.cmu.edu/~kmcrane/Projects/ModelRepository/" target="_blank" rel="noopener">model repository</a>). Teapot and bricks: University of Utah CS 4600 (Cem Yuksel); Martin Newell's 1975 Utah teapot.</p>
   </dialog>
 
   <div id="error" hidden></div>

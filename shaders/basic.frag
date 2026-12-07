@@ -17,9 +17,12 @@ uniform float uTime;          // seconds, wraps around every 1000 s (see main.js
 uniform vec3 uCameraPosition;
 uniform vec3 uDirLightDirection;
 uniform vec3 uDirLightColor;
+uniform float uDirLightIntensity;
 uniform vec3 uPointLightPosition;
 uniform vec3 uPointLightColor;
+uniform float uPointLightIntensity;
 uniform vec3 uAmbientColor;
+uniform float uAmbientIntensity;
 uniform vec3 uUserColor;
 uniform float uShininess;
 uniform float uSpecularStrength;
@@ -28,6 +31,7 @@ uniform float uParty;
 uniform vec3 uSpotLightPosition;
 uniform vec3 uSpotLightDirection;
 uniform vec3 uSpotLightColor;
+uniform float uSpotLightIntensity;
 
 out vec4 fragColor;
 
@@ -58,10 +62,11 @@ void main() {
   // Directional light.
   vec3 lightDirection = normalize(uDirLightDirection);
   float directionalDiffuse = max(dot(normal, lightDirection), 0.0);
-  vec3 lighting = uAmbientColor * baseColor;
-  lighting += uDirLightColor * baseColor * directionalDiffuse;
+  vec3 lighting = uAmbientColor * baseColor * uAmbientIntensity;
+  lighting += uDirLightColor * baseColor * directionalDiffuse *
+              uDirLightIntensity;
   lighting += blinnSpecular(normal, viewDirection, lightDirection,
-                            uDirLightColor, 0.7);
+                            uDirLightColor, 0.7) * uDirLightIntensity;
 
   // Point light with inverse-square attenuation.
   vec3 toPoint = uPointLightPosition - vWorldPosition;
@@ -70,9 +75,11 @@ void main() {
   float pointDiffuse = max(dot(normal, pointDirection), 0.0);
   float pointAttenuation = 1.0 / (1.0 + 0.18 * pointDistance +
                                   0.12 * pointDistance * pointDistance);
-  lighting += uPointLightColor * baseColor * pointDiffuse * pointAttenuation;
+  lighting += uPointLightColor * baseColor * pointDiffuse * pointAttenuation *
+              uPointLightIntensity;
   lighting += blinnSpecular(normal, viewDirection, pointDirection,
-                            uPointLightColor, 0.9) * pointAttenuation;
+                            uPointLightColor, 0.9) * pointAttenuation *
+              uPointLightIntensity;
 
   // Spotlight: strongest in the center, soft at the edge.
   vec3 toSpot = uSpotLightPosition - vWorldPosition;
@@ -85,9 +92,11 @@ void main() {
   float spotDiffuse = max(dot(normal, spotDirection), 0.0);
   float spotAttenuation = spotFade / (1.0 + 0.08 * spotDistance *
                                      spotDistance);
-  lighting += uSpotLightColor * baseColor * spotDiffuse * spotAttenuation;
+  lighting += uSpotLightColor * baseColor * spotDiffuse * spotAttenuation *
+              uSpotLightIntensity;
   lighting += blinnSpecular(normal, viewDirection, spotDirection,
-                            uSpotLightColor, 1.0) * spotAttenuation;
+                            uSpotLightColor, 1.0) * spotAttenuation *
+              uSpotLightIntensity;
 
   vec3 finalColor = lighting;
 

@@ -39,6 +39,7 @@ uniform vec3 uBaryColorB;
 uniform vec3 uBaryColorC;
 uniform float uBaryThreshold;
 uniform float uBaryStrength;
+uniform float uBaryEdges;
 
 out vec4 fragColor;
 
@@ -127,6 +128,12 @@ void main() {
                    : uBaryColorC;
   if (maxBarycentric >= uBaryThreshold) {
     finalColor = mix(finalColor, regionColor, clamp(uBaryStrength, 0.0, 1.0));
+  }
+  if (uBaryEdges > 0.5) {
+    vec3 edgeWidth = max(fwidth(vBarycentric), vec3(0.0001)) * 1.35;
+    vec3 edgeInterior = smoothstep(vec3(0.0), edgeWidth, vBarycentric);
+    float interior = min(edgeInterior.x, min(edgeInterior.y, edgeInterior.z));
+    finalColor = mix(vec3(0.012, 0.015, 0.02), finalColor, interior);
   }
 #endif
 

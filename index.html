@@ -382,6 +382,10 @@
               <div class="range-heading"><label for="bary-strength">Region color strength</label><output id="bary-strength-value">0.85</output></div>
               <input id="bary-strength" type="range" min="0" max="1" step="0.05" value="0.85">
             </div>
+            <div class="toggle-row">
+              <span>Triangle outlines</span>
+              <label class="switch"><input id="bary-edges" type="checkbox" checked aria-label="Show triangle outlines"><span class="switch-track" aria-hidden="true"></span></label>
+            </div>
           </div>
           <div class="toggle-row">
             <span>Timed light + texture show</span>
@@ -450,7 +454,7 @@
     <h3>Lighting &amp; Effects</h3>
     <p>Expand <strong>Lighting &amp; Effects</strong> to turn each light on or off, change its color and intensity, or change position. Only the point light and spotlight have editable positions. The spotlight points toward the model.</p>
     <p>Choose an artistic effect and its parameters in the same section. The timed light + texture show cycles through Neon rim, Prismatic bands, Dark-fragment recolor, and Barycentric regions while animating the lights and blending the model texture with paper. Adjust its tempo while running. The show temporarily drives the effect, lights, and texture blend; your manual settings return when it is off.</p>
-    <p>Dark-fragment recolor substitutes your effect color below a luminance threshold. Barycentric regions tint corner-near areas of each triangle using three chosen colors, a region threshold, and color strength.</p>
+    <p>Dark-fragment recolor substitutes your effect color below a luminance threshold. Barycentric regions tint corner-near areas of each triangle using three chosen colors, a region threshold, and color strength. Triangle outlines can be toggled to make the mesh faces easier to see.</p>
     <h3>Material &amp; Texture</h3>
     <p>In <strong>Material &amp; Texture</strong>, adjust shininess and specular strength, choose textures A and B, and blend from A (0%) to B (100%). Low shininess gives broad, soft highlights; high shininess makes them tighter.</p>
     <h3>Reset controls</h3>

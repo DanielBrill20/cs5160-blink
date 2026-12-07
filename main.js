@@ -90,7 +90,7 @@ async function main() {
     'uSpotLightIntensity',
     'uDarkThreshold',
     'uBaryColorA', 'uBaryColorB', 'uBaryColorC',
-    'uBaryThreshold', 'uBaryStrength',
+    'uBaryThreshold', 'uBaryStrength', 'uBaryEdges',
   ];
   // Compile each ART_MODE into its own linked program once at startup.
   for (const mode of [0, 1, 2, 3, 4]) {
@@ -463,6 +463,8 @@ function render(timeMs) {
       : readNumber('bary-threshold'));
   gl.uniform1f(uniforms.uBaryStrength,
     showEnabled ? 0.92 : readNumber('bary-strength'));
+  gl.uniform1f(uniforms.uBaryEdges,
+    document.getElementById('bary-edges').checked ? 1 : 0);
 
   const spotAngle = showTime * 0.55;
   const spotPosition = showEnabled

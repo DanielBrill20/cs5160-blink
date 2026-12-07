@@ -32,6 +32,13 @@ const FIELD_OF_VIEW = (45 * Math.PI) / 180;
 // A float has about 7 significant digits. If time grew forever, animations in
 // the shader would get choppy after a few hours, so we wrap it around instead.
 const TIME_WRAP_SECONDS = 1000;
+const SHOW_STAGE_SECONDS = 8;
+const SHOW_STAGES = [
+  { mode: 1, label: 'Neon rim' },
+  { mode: 2, label: 'Prismatic bands' },
+  { mode: 3, label: 'Dark-fragment recolor' },
+  { mode: 4, label: 'Barycentric regions' },
+];
 
 // -----------------------------------------------------------------------------
 // State shared between the functions below
@@ -43,6 +50,9 @@ let camera;          // OrbitCamera from helpers.js
 let paperTexture;
 let currentModel = null; // what render() draws: { vao, indexCount, texture, hasUVs, buffers }
 let latestLoadId = 0;    // see loadModel()
+let showElapsedAtTempoChangeSeconds = 0;
+let showTempoChangedAtSeconds = 0;
+let showTempo = 1;
 
 // -----------------------------------------------------------------------------
 // Startup
@@ -119,13 +129,32 @@ async function main() {
     }
     updateRangeOutputs();
     updateEffectParameterVisibility();
+    updateShowControls();
   });
   document.getElementById('art-mode').addEventListener('change', updateEffectParameterVisibility);
+  const showToggle = document.getElementById('party');
+  showToggle.addEventListener('change', () => {
+    if (showToggle.checked) {
+      showElapsedAtTempoChangeSeconds = 0;
+      showTempoChangedAtSeconds = performance.now() / 1000;
+      showTempo = readNumber('show-speed');
+    }
+    updateShowControls();
+  });
+  document.getElementById('show-speed').addEventListener('input', () => {
+    if (!showToggle.checked) return;
+    const nowSeconds = performance.now() / 1000;
+    showElapsedAtTempoChangeSeconds +=
+      Math.max(0, nowSeconds - showTempoChangedAtSeconds) * showTempo;
+    showTempoChangedAtSeconds = nowSeconds;
+    showTempo = readNumber('show-speed');
+  });
   for (const input of document.querySelectorAll('#panel input[type="range"]')) {
     input.addEventListener('input', updateRangeOutputs);
   }
   updateRangeOutputs();
   updateEffectParameterVisibility();
+  updateShowControls();
 
   const helpDialog = document.getElementById('help-dialog');
   document.getElementById('help-open').addEventListener('click', () => helpDialog.showModal());
@@ -248,6 +277,22 @@ function hexToRgb(hex) {
   ];
 }
 
+function hsvToRgb(hue, saturation, value) {
+  const sector = Math.floor(hue * 6);
+  const fraction = hue * 6 - sector;
+  const p = value * (1 - saturation);
+  const q = value * (1 - fraction * saturation);
+  const t = value * (1 - (1 - fraction) * saturation);
+  switch (sector % 6) {
+    case 0: return [value, t, p];
+    case 1: return [q, value, p];
+    case 2: return [p, value, t];
+    case 3: return [p, q, value];
+    case 4: return [t, p, value];
+    default: return [value, p, q];
+  }
+}
+
 function readNumber(id) {
   return Number(document.getElementById(id).value);
 }
@@ -258,6 +303,8 @@ function updateRangeOutputs() {
     const value = Number(input.value);
     if (input.id === 'texture-blend') {
       output.textContent = `${Math.round(value * 100)}%`;
+    } else if (input.id === 'show-speed') {
+      output.textContent = `${value.toFixed(2)}x`;
     } else {
       const precision = input.step.includes('.') ? input.step.split('.')[1].length : 0;
       output.textContent = value.toFixed(precision);
@@ -267,9 +314,15 @@ function updateRangeOutputs() {
 
 function updateEffectParameterVisibility() {
   const mode = document.getElementById('art-mode').value;
-  for (const parameters of document.querySelectorAll('.effect-parameters')) {
+  for (const parameters of document.querySelectorAll('.effect-parameters[data-effects]')) {
     parameters.hidden = !parameters.dataset.effects.split(' ').includes(mode);
   }
+}
+
+function updateShowControls() {
+  const enabled = document.getElementById('party').checked;
+  document.getElementById('show-controls').hidden = !enabled;
+  if (!enabled) document.getElementById('show-status').textContent = '';
 }
 
 // -----------------------------------------------------------------------------
@@ -295,7 +348,33 @@ function render(timeMs) {
   // perpendicular to the surface under non-uniform scaling.
   const normalMatrix = mat3.normalFromMat4(mat3.create(), model);
 
-  const mode = Number(document.getElementById('art-mode').value);
+  const seconds = timeMs / 1000;
+  const showEnabled = document.getElementById('party').checked;
+  const showTime = showEnabled
+    ? showElapsedAtTempoChangeSeconds +
+      Math.max(0, seconds - showTempoChangedAtSeconds) * showTempo
+    : seconds;
+  const stageIndex = showEnabled
+    ? Math.floor(showTime / SHOW_STAGE_SECONDS) % SHOW_STAGES.length
+    : -1;
+  const showStage = showEnabled ? SHOW_STAGES[stageIndex] : null;
+  const stageProgress = showEnabled
+    ? (showTime % SHOW_STAGE_SECONDS) / SHOW_STAGE_SECONDS
+    : 0;
+  const hue = showEnabled ? (showTime * 0.055 + stageIndex * 0.14) % 1 : 0;
+  const showColorA = hsvToRgb(hue, 0.9, 1);
+  const showColorB = hsvToRgb((hue + 1 / 3) % 1, 0.85, 1);
+  const showColorC = hsvToRgb((hue + 2 / 3) % 1, 0.85, 1);
+  const showPulse = 0.5 + 0.5 * Math.sin(showTime * 1.7);
+  const activeMode = showEnabled ? showStage.mode : Number(document.getElementById('art-mode').value);
+
+  if (showEnabled) {
+    const showStatus = document.getElementById('show-status');
+    const statusText = `ACT ${stageIndex + 1}/${SHOW_STAGES.length}: ${showStage.label}`;
+    if (showStatus.textContent !== statusText) showStatus.textContent = statusText;
+  }
+
+  const mode = activeMode;
   const program = programs[mode];
   const uniforms = uniformsByMode[mode];
   gl.useProgram(program);
@@ -303,15 +382,22 @@ function render(timeMs) {
   gl.uniformMatrix4fv(uniforms.uView, false, view);
   gl.uniformMatrix4fv(uniforms.uProjection, false, projection);
   gl.uniformMatrix3fv(uniforms.uNormalMatrix, false, normalMatrix);
-  gl.uniform1f(uniforms.uTime, (timeMs / 1000) % TIME_WRAP_SECONDS);
+  gl.uniform1f(uniforms.uTime, showTime % TIME_WRAP_SECONDS);
 
   // --- Texture ---
-  const textureA = document.getElementById('texture-a').value === 'paper'
+  const textureA = showEnabled
+    ? currentModel.texture
+    : document.getElementById('texture-a').value === 'paper'
+      ? paperTexture
+      : currentModel.texture;
+  const textureB = showEnabled
     ? paperTexture
-    : currentModel.texture;
-  const textureB = document.getElementById('texture-b').value === 'paper'
-    ? paperTexture
-    : currentModel.texture;
+    : document.getElementById('texture-b').value === 'paper'
+      ? paperTexture
+      : currentModel.texture;
+  const textureBlend = showEnabled
+    ? 0.5 - 0.5 * Math.cos(stageProgress * 2 * Math.PI)
+    : readNumber('texture-blend');
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, textureA);
   gl.uniform1i(uniforms.uTextureA, 0);
@@ -322,53 +408,67 @@ function render(timeMs) {
   gl.uniform1i(uniforms.uHasTexture, currentModel.hasUVs ? 1 : 0);
   gl.uniform3fv(uniforms.uFallbackColor, FALLBACK_COLOR);
 
-  const seconds = timeMs / 1000;
-  const partyEnabled = document.getElementById('party').checked;
   const directionalEnabled = document.getElementById('dir-enabled').checked;
   const ambientEnabled = document.getElementById('ambient-enabled').checked;
   const pointEnabled = document.getElementById('point-enabled').checked;
   const spotEnabled = document.getElementById('spot-enabled').checked;
-  const pointPosition = [
-    readNumber('point-x'),
-    readNumber('point-y'),
-    readNumber('point-z'),
-  ];
+  const pointAngle = showTime * 0.72;
+  const pointPosition = showEnabled
+    ? [2.4 * Math.cos(pointAngle),
+       1.4 + 0.8 * Math.sin(showTime * 0.56),
+       2.4 * Math.sin(pointAngle)]
+    : [readNumber('point-x'), readNumber('point-y'), readNumber('point-z')];
   const cameraPosition = camera.getPosition();
+  const directionAngle = showTime * 0.24;
+  const direction = showEnabled
+    ? [Math.cos(directionAngle), 0.55, Math.sin(directionAngle)]
+    : [0.35, 0.75, 0.55];
 
   gl.uniform3fv(uniforms.uCameraPosition, cameraPosition);
-  gl.uniform3fv(uniforms.uDirLightDirection, [0.35, 0.75, 0.55]);
+  gl.uniform3fv(uniforms.uDirLightDirection, direction);
   gl.uniform3fv(uniforms.uDirLightColor,
-    hexToRgb(document.getElementById('dir-color').value));
+    showEnabled ? showColorA : hexToRgb(document.getElementById('dir-color').value));
   gl.uniform1f(uniforms.uDirLightIntensity,
-    directionalEnabled ? readNumber('dir-intensity') : 0);
+    showEnabled ? 0.45 + 0.8 * showPulse
+      : directionalEnabled ? readNumber('dir-intensity') : 0);
   gl.uniform3fv(uniforms.uPointLightPosition, pointPosition);
   gl.uniform3fv(uniforms.uPointLightColor,
-    hexToRgb(document.getElementById('point-color').value));
+    showEnabled ? showColorB : hexToRgb(document.getElementById('point-color').value));
   gl.uniform1f(uniforms.uPointLightIntensity,
-    pointEnabled ? readNumber('point-intensity') : 0);
+    showEnabled ? 0.3 + 0.9 * (1 - showPulse)
+      : pointEnabled ? readNumber('point-intensity') : 0);
   gl.uniform3fv(uniforms.uAmbientColor,
-    hexToRgb(document.getElementById('ambient-color').value));
+    showEnabled ? showColorC.map((component) => component * 0.3)
+      : hexToRgb(document.getElementById('ambient-color').value));
   gl.uniform1f(uniforms.uAmbientIntensity,
-    ambientEnabled ? readNumber('ambient-intensity') : 0);
+    showEnabled ? 0.12 + 0.18 * showPulse
+      : ambientEnabled ? readNumber('ambient-intensity') : 0);
   gl.uniform3fv(uniforms.uUserColor,
-    hexToRgb(document.getElementById('user-color').value));
+    showEnabled ? showColorA : hexToRgb(document.getElementById('user-color').value));
   gl.uniform1f(uniforms.uShininess, readNumber('shininess'));
   gl.uniform1f(uniforms.uSpecularStrength, readNumber('specular'));
-  gl.uniform1f(uniforms.uTextureBlend, readNumber('texture-blend'));
-  gl.uniform1f(uniforms.uParty, partyEnabled ? 1 : 0);
-  gl.uniform1f(uniforms.uDarkThreshold, readNumber('dark-threshold'));
+  gl.uniform1f(uniforms.uTextureBlend, textureBlend);
+  gl.uniform1f(uniforms.uParty, showEnabled ? 1 : 0);
+  gl.uniform1f(uniforms.uDarkThreshold,
+    showEnabled ? 0.16 + 0.3 * (0.5 + 0.5 * Math.sin(showTime * 0.62))
+      : readNumber('dark-threshold'));
   gl.uniform3fv(uniforms.uBaryColorA,
-    hexToRgb(document.getElementById('bary-color-a').value));
+    showEnabled ? showColorA : hexToRgb(document.getElementById('bary-color-a').value));
   gl.uniform3fv(uniforms.uBaryColorB,
-    hexToRgb(document.getElementById('bary-color-b').value));
+    showEnabled ? showColorB : hexToRgb(document.getElementById('bary-color-b').value));
   gl.uniform3fv(uniforms.uBaryColorC,
-    hexToRgb(document.getElementById('bary-color-c').value));
-  gl.uniform1f(uniforms.uBaryThreshold, readNumber('bary-threshold'));
-  gl.uniform1f(uniforms.uBaryStrength, readNumber('bary-strength'));
+    showEnabled ? showColorC : hexToRgb(document.getElementById('bary-color-c').value));
+  gl.uniform1f(uniforms.uBaryThreshold,
+    showEnabled ? 0.38 + 0.45 * (0.5 + 0.5 * Math.sin(showTime * 0.48))
+      : readNumber('bary-threshold'));
+  gl.uniform1f(uniforms.uBaryStrength,
+    showEnabled ? 0.92 : readNumber('bary-strength'));
 
-  const partyAngle = seconds * 0.8;
-  const spotPosition = partyEnabled
-    ? [3.2 * Math.cos(partyAngle), 2.4, 3.2 * Math.sin(partyAngle)]
+  const spotAngle = showTime * 0.55;
+  const spotPosition = showEnabled
+    ? [3.2 * Math.cos(spotAngle),
+       2.4 + 0.45 * Math.sin(showTime * 0.8),
+       3.2 * Math.sin(spotAngle)]
     : [readNumber('spot-x'), readNumber('spot-y'), readNumber('spot-z')];
   const spotDirectionToCenter = [
     -spotPosition[0],
@@ -380,17 +480,13 @@ function render(timeMs) {
     ? spotDirectionToCenter.map((component) => component / spotLength)
     : [0, -1, 0];
   const selectedSpotColor = hexToRgb(document.getElementById('spot-color').value);
-  const partyColor = partyEnabled
-    ? [0.3 + 0.7 * Math.abs(Math.sin(seconds * 1.3)),
-       0.3 + 0.7 * Math.abs(Math.sin(seconds * 1.7)),
-       0.3 + 0.7 * Math.abs(Math.sin(seconds * 2.1))]
-    : [1, 1, 1];
-  const spotColor = selectedSpotColor.map((component, index) => component * partyColor[index]);
+  const spotColor = showEnabled ? showColorC : selectedSpotColor;
   gl.uniform3fv(uniforms.uSpotLightPosition, spotPosition);
   gl.uniform3fv(uniforms.uSpotLightDirection, spotDirection);
   gl.uniform3fv(uniforms.uSpotLightColor, spotColor);
   gl.uniform1f(uniforms.uSpotLightIntensity,
-    spotEnabled ? readNumber('spot-intensity') : 0);
+    showEnabled ? 0.45 + 1.0 * showPulse
+      : spotEnabled ? readNumber('spot-intensity') : 0);
 
   // --- Draw ---
   gl.bindVertexArray(currentModel.vao);

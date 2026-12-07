@@ -1,12 +1,16 @@
 #version 300 es
 // basic.frag — STUDENT FILE. Decides the color of each pixel.
+#ifndef ART_MODE
+#define ART_MODE 0
+#endif
 precision highp float;
 
 in vec2 vTexCoord;
 in vec3 vWorldNormal;   // interpolated normals are no longer unit length: normalize() before use
 in vec3 vWorldPosition;
 
-uniform sampler2D uTexture;
+uniform sampler2D uTextureA;
+uniform sampler2D uTextureB;
 uniform bool uHasTexture;     // false if the model has no texture coordinates
 uniform vec3 uFallbackColor;  // used when uHasTexture is false
 uniform float uTime;          // seconds, wraps around every 1000 s (see main.js)
@@ -16,12 +20,10 @@ uniform vec3 uDirLightColor;
 uniform vec3 uPointLightPosition;
 uniform vec3 uPointLightColor;
 uniform vec3 uAmbientColor;
-uniform vec3 uBlendColor;
 uniform vec3 uUserColor;
 uniform float uShininess;
 uniform float uSpecularStrength;
 uniform float uTextureBlend;
-uniform int uArtMode;
 uniform float uParty;
 uniform vec3 uSpotLightPosition;
 uniform vec3 uSpotLightDirection;
@@ -44,9 +46,9 @@ vec3 hsv2rgb(vec3 c) {
 }
 
 void main() {
-  // Base color from the texture, or magenta fallback if UVs are unavailable.
-  vec3 baseColor = uHasTexture ? texture(uTexture, vTexCoord).rgb : uFallbackColor;
-  baseColor = mix(baseColor, uBlendColor, uTextureBlend);
+  vec3 colorA = uHasTexture ? texture(uTextureA, vTexCoord).rgb : uFallbackColor;
+  vec3 colorB = uHasTexture ? texture(uTextureB, vTexCoord).rgb : uFallbackColor;
+  vec3 baseColor = mix(colorA, colorB, uTextureBlend);
 
   vec3 normal = normalize(vWorldNormal);
   vec3 viewDirection = normalize(uCameraPosition - vWorldPosition);
@@ -87,18 +89,18 @@ void main() {
 
   vec3 finalColor = lighting;
 
-  if (uArtMode == 1) {
-    float rim = pow(1.0 - max(dot(normal, viewDirection), 0.0), 3.0);
-    finalColor = mix(finalColor, uUserColor * (1.2 + rim * 2.0), rim);
-  } else if (uArtMode == 2) {
-    float band = sin(vWorldPosition.y * 8.0 + vWorldPosition.x * 3.0 +
-                     uTime * 1.8);
-    vec3 bandColor = hsv2rgb(vec3(fract(band * 0.12 + uTime * 0.025), 0.85, 1.0));
-    finalColor = mix(finalColor, bandColor, 0.58);
-  } else if (uArtMode == 3) {
-    float luminance = dot(finalColor, vec3(0.299, 0.587, 0.114));
-    finalColor = luminance < 0.25 ? uUserColor : finalColor;
-  }
+#if ART_MODE == 1
+  float rim = pow(1.0 - max(dot(normal, viewDirection), 0.0), 3.0);
+  finalColor = mix(finalColor, uUserColor * (1.2 + rim * 2.0), rim);
+#elif ART_MODE == 2
+  float band = sin(vWorldPosition.y * 8.0 + vWorldPosition.x * 3.0 +
+                   uTime * 1.8);
+  vec3 bandColor = hsv2rgb(vec3(fract(band * 0.12 + uTime * 0.025), 0.85, 1.0));
+  finalColor = mix(finalColor, bandColor, 0.58);
+#elif ART_MODE == 3
+  float luminance = dot(finalColor, vec3(0.299, 0.587, 0.114));
+  finalColor = luminance < 0.25 ? uUserColor : finalColor;
+#endif
 
   if (uParty > 0.5) {
     float pulse = 0.68 + 0.32 * sin(uTime * 5.0);

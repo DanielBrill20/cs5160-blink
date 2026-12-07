@@ -37,9 +37,10 @@ const TIME_WRAP_SECONDS = 1000;
 // State shared between the functions below
 // -----------------------------------------------------------------------------
 let gl;              // the WebGL2 context
-let program;         // the compiled shader program
-let uniforms;        // uniform locations, by name
+let programs = {};    // one linked program per artistic fragment-shader variant
+let uniformsByMode = {};
 let camera;          // OrbitCamera from helpers.js
+let paperTexture;
 let currentModel = null; // what render() draws: { vao, indexCount, texture, hasUVs, buffers }
 let latestLoadId = 0;    // see loadModel()
 
@@ -58,24 +59,36 @@ async function main() {
   // Back-face culling stays OFF: the teapot has open edges (around the lid and
   // spout), and culling would make the inside of those openings disappear.
 
-  // Step 1: load both shader files *at the same time*, then wait for both.
-  // Promise.all resolves when every promise in the list has resolved.
-  const [vertexSource, fragmentSource] = await Promise.all([
+  // Load shader sources and the paper texture concurrently.
+  const [vertexSource, fragmentSource, paperImage] = await Promise.all([
     loadText('shaders/basic.vert'),
     loadText('shaders/basic.frag'),
+    loadImage('models/paper.jpg'),
   ]);
-  program = createProgram(gl, vertexSource, fragmentSource);
-  uniforms = getUniforms(gl, program, [
+  paperTexture = createTexture(gl, paperImage);
+
+  const uniformNames = [
     'uModel', 'uView', 'uProjection', 'uNormalMatrix',
-    'uTexture', 'uHasTexture', 'uFallbackColor', 'uTime',
+    'uTextureA', 'uTextureB', 'uHasTexture', 'uFallbackColor', 'uTime',
     'uCameraPosition',
     'uDirLightDirection', 'uDirLightColor',
     'uPointLightPosition', 'uPointLightColor',
-    'uAmbientColor', 'uBlendColor', 'uUserColor',
+    'uAmbientColor', 'uUserColor',
     'uShininess', 'uSpecularStrength', 'uTextureBlend',
-    'uArtMode', 'uParty',
+    'uParty',
     'uSpotLightPosition', 'uSpotLightDirection', 'uSpotLightColor',
-  ]);
+  ];
+  for (const mode of [0, 1, 2, 3]) {
+    const fragmentVariant = fragmentSource.replace(
+      '#version 300 es',
+      `#version 300 es\n#define ART_MODE ${mode}`,
+    );
+    if (fragmentVariant === fragmentSource) {
+      throw new Error('Could not create artistic shader variants: missing GLSL version declaration.');
+    }
+    programs[mode] = createProgram(gl, vertexSource, fragmentVariant);
+    uniformsByMode[mode] = getUniforms(gl, programs[mode], uniformNames);
+  }
 
   camera = new OrbitCamera(canvas);
 
@@ -200,6 +213,9 @@ function render(timeMs) {
   // perpendicular to the surface under non-uniform scaling.
   const normalMatrix = mat3.normalFromMat4(mat3.create(), model);
 
+  const mode = Number(document.getElementById('art-mode').value);
+  const program = programs[mode];
+  const uniforms = uniformsByMode[mode];
   gl.useProgram(program);
   gl.uniformMatrix4fv(uniforms.uModel, false, model);
   gl.uniformMatrix4fv(uniforms.uView, false, view);
@@ -208,9 +224,19 @@ function render(timeMs) {
   gl.uniform1f(uniforms.uTime, (timeMs / 1000) % TIME_WRAP_SECONDS);
 
   // --- Texture ---
+  const textureA = document.getElementById('texture-a').value === 'paper'
+    ? paperTexture
+    : currentModel.texture;
+  const textureB = document.getElementById('texture-b').value === 'paper'
+    ? paperTexture
+    : currentModel.texture;
   gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, currentModel.texture);
-  gl.uniform1i(uniforms.uTexture, 0); // the sampler reads from texture unit 0
+  gl.bindTexture(gl.TEXTURE_2D, textureA);
+  gl.uniform1i(uniforms.uTextureA, 0);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, textureB);
+  gl.uniform1i(uniforms.uTextureB, 1);
+  gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(uniforms.uHasTexture, currentModel.hasUVs ? 1 : 0);
   gl.uniform3fv(uniforms.uFallbackColor, FALLBACK_COLOR);
 
@@ -232,15 +258,11 @@ function render(timeMs) {
     hexToRgb(document.getElementById('point-color').value));
   gl.uniform3fv(uniforms.uAmbientColor,
     hexToRgb(document.getElementById('ambient-color').value));
-  gl.uniform3fv(uniforms.uBlendColor,
-    hexToRgb(document.getElementById('blend-color').value));
   gl.uniform3fv(uniforms.uUserColor,
     hexToRgb(document.getElementById('user-color').value));
   gl.uniform1f(uniforms.uShininess, readNumber('shininess'));
   gl.uniform1f(uniforms.uSpecularStrength, readNumber('specular'));
   gl.uniform1f(uniforms.uTextureBlend, readNumber('texture-blend'));
-  gl.uniform1i(uniforms.uArtMode,
-    Number(document.getElementById('art-mode').value));
   gl.uniform1f(uniforms.uParty, partyEnabled ? 1 : 0);
 
   const partyAngle = seconds * 0.8;

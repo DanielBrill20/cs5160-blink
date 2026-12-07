@@ -8,6 +8,7 @@ precision highp float;
 in vec2 vTexCoord;
 in vec3 vWorldNormal;   // interpolated normals are no longer unit length: normalize() before use
 in vec3 vWorldPosition;
+in vec3 vBarycentric;
 
 uniform sampler2D uTextureA;
 uniform sampler2D uTextureB;
@@ -32,6 +33,12 @@ uniform vec3 uSpotLightPosition;
 uniform vec3 uSpotLightDirection;
 uniform vec3 uSpotLightColor;
 uniform float uSpotLightIntensity;
+uniform float uDarkThreshold;
+uniform vec3 uBaryColorA;
+uniform vec3 uBaryColorB;
+uniform vec3 uBaryColorC;
+uniform float uBaryThreshold;
+uniform float uBaryStrength;
 
 out vec4 fragColor;
 
@@ -110,7 +117,17 @@ void main() {
   finalColor = mix(finalColor, bandColor, 0.58);
 #elif ART_MODE == 3
   float luminance = dot(finalColor, vec3(0.299, 0.587, 0.114));
-  finalColor = luminance < 0.25 ? uUserColor : finalColor;
+  finalColor = luminance < uDarkThreshold ? uUserColor : finalColor;
+#elif ART_MODE == 4
+  float maxBarycentric = max(vBarycentric.x,
+                             max(vBarycentric.y, vBarycentric.z));
+  vec3 regionColor = vBarycentric.x >= vBarycentric.y &&
+                     vBarycentric.x >= vBarycentric.z ? uBaryColorA
+                   : vBarycentric.y >= vBarycentric.z ? uBaryColorB
+                   : uBaryColorC;
+  if (maxBarycentric >= uBaryThreshold) {
+    finalColor = mix(finalColor, regionColor, clamp(uBaryStrength, 0.0, 1.0));
+  }
 #endif
 
   if (uParty > 0.5) {

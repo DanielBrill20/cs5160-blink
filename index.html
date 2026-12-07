@@ -169,6 +169,8 @@
     .texture-pair select { min-height: 30px; font-size: 10px; }
     .effect-controls { display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; gap: 8px; }
     .effect-controls .color-row { min-height: 32px; }
+    .effect-parameters { display: grid; gap: 6px; }
+    .effect-parameters[hidden] { display: none; }
     .switch { position: relative; display: inline-flex; width: 30px; height: 17px; flex: 0 0 auto; cursor: pointer; }
     .switch input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
     .switch-track { width: 100%; height: 100%; border: 1px solid #555b50; border-radius: 99px; background: #41463f; transition: background-color 120ms ease; }
@@ -354,10 +356,32 @@
               <option value="0">Classic Phong</option>
               <option value="1">Neon rim</option>
               <option value="2">Prismatic bands</option>
-              <option value="3">Shadow recolor</option>
+              <option value="3">Dark-fragment recolor</option>
+              <option value="4">Barycentric regions</option>
             </select>
           </label>
-          <label class="color-row" for="user-color">Effect color <input id="user-color" type="color" value="#ffcf40"></label>
+          <div class="effect-parameters" data-effects="1 3" hidden>
+            <label class="color-row" for="user-color">Effect color <input id="user-color" type="color" value="#ffcf40"></label>
+          </div>
+          <div class="effect-parameters" data-effects="3" hidden>
+            <div class="range-control">
+              <div class="range-heading"><label for="dark-threshold">Darkness threshold</label><output id="dark-threshold-value">0.25</output></div>
+              <input id="dark-threshold" type="range" min="0" max="1" step="0.01" value="0.25">
+            </div>
+          </div>
+          <div class="effect-parameters" data-effects="4" hidden>
+            <label class="color-row" for="bary-color-a">Vertex A color <input id="bary-color-a" type="color" value="#ff5c62"></label>
+            <label class="color-row" for="bary-color-b">Vertex B color <input id="bary-color-b" type="color" value="#5ce39c"></label>
+            <label class="color-row" for="bary-color-c">Vertex C color <input id="bary-color-c" type="color" value="#6386ff"></label>
+            <div class="range-control">
+              <div class="range-heading"><label for="bary-threshold">Region threshold</label><output id="bary-threshold-value">0.55</output></div>
+              <input id="bary-threshold" type="range" min="0.34" max="0.95" step="0.01" value="0.55">
+            </div>
+            <div class="range-control">
+              <div class="range-heading"><label for="bary-strength">Region color strength</label><output id="bary-strength-value">0.85</output></div>
+              <input id="bary-strength" type="range" min="0" max="1" step="0.05" value="0.85">
+            </div>
+          </div>
           <div class="toggle-row">
             <span>Timed light party</span>
             <label class="switch"><input id="party" type="checkbox" aria-label="Enable timed light party"><span class="switch-track" aria-hidden="true"></span></label>
@@ -418,7 +442,7 @@
     <h3>Lighting &amp; Effects</h3>
     <p>Expand <strong>Lighting &amp; Effects</strong> to turn each light on or off, change its color and intensity, or change position. Only the point light and spotlight have editable positions. The spotlight points toward the model.</p>
     <p>Choose an artistic effect and its color in the same section. Timed light party animates the spotlight position and color; its on/off switch and intensity still apply.</p>
-    <p>The effects are Classic Phong, Neon rim, Prismatic bands, and Shadow recolor. The effect color is used by Neon rim and Shadow recolor.</p>
+    <p>Dark-fragment recolor substitutes your effect color below a luminance threshold. Barycentric regions tint corner-near areas of each triangle using three chosen colors, a region threshold, and color strength.</p>
     <h3>Material &amp; Texture</h3>
     <p>In <strong>Material &amp; Texture</strong>, adjust shininess and specular strength, choose textures A and B, and blend from A (0%) to B (100%). Low shininess gives broad, soft highlights; high shininess makes them tighter.</p>
     <h3>Reset controls</h3>

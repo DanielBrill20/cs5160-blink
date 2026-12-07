@@ -23,7 +23,7 @@ const MODELS = {
 };
 
 // Must match the layout(location = N) numbers in shaders/basic.vert.
-const ATTRIB = { position: 0, normal: 1, texCoord: 2 };
+const ATTRIB = { position: 0, normal: 1, texCoord: 2, barycentric: 3 };
 
 const BACKGROUND_COLOR = [0.15, 0.15, 0.17, 1.0];
 const FALLBACK_COLOR = [1.0, 0.0, 1.0]; // magenta = "no texture coordinates"
@@ -78,8 +78,12 @@ async function main() {
     'uParty',
     'uSpotLightPosition', 'uSpotLightDirection', 'uSpotLightColor',
     'uSpotLightIntensity',
+    'uDarkThreshold',
+    'uBaryColorA', 'uBaryColorB', 'uBaryColorC',
+    'uBaryThreshold', 'uBaryStrength',
   ];
-  for (const mode of [0, 1, 2, 3]) {
+  // Compile each ART_MODE into its own linked program once at startup.
+  for (const mode of [0, 1, 2, 3, 4]) {
     const fragmentVariant = fragmentSource.replace(
       '#version 300 es',
       `#version 300 es\n#define ART_MODE ${mode}`,
@@ -114,11 +118,14 @@ async function main() {
       else control.value = control.defaultValue;
     }
     updateRangeOutputs();
+    updateEffectParameterVisibility();
   });
+  document.getElementById('art-mode').addEventListener('change', updateEffectParameterVisibility);
   for (const input of document.querySelectorAll('#panel input[type="range"]')) {
     input.addEventListener('input', updateRangeOutputs);
   }
   updateRangeOutputs();
+  updateEffectParameterVisibility();
 
   const helpDialog = document.getElementById('help-dialog');
   document.getElementById('help-open').addEventListener('click', () => helpDialog.showModal());
@@ -180,15 +187,35 @@ async function loadModel(name, resetView = true) {
 
 /** Copy mesh data and the texture image into GPU memory. */
 function uploadModel(mesh, image) {
+  // Expand triangle corners so each one can carry its own barycentric coordinate.
+  const cornerCount = mesh.indices.length;
+  const positions = new Float32Array(cornerCount * 3);
+  const normals = new Float32Array(cornerCount * 3);
+  const uvs = new Float32Array(cornerCount * 2);
+  const barycentrics = new Float32Array(cornerCount * 3);
+  const sequentialIndices = new Uint32Array(cornerCount);
+
+  for (let corner = 0; corner < cornerCount; corner++) {
+    const vertex = mesh.indices[corner];
+    const positionOffset = vertex * 3;
+    const uvOffset = vertex * 2;
+    positions.set(mesh.positions.subarray(positionOffset, positionOffset + 3), corner * 3);
+    normals.set(mesh.normals.subarray(positionOffset, positionOffset + 3), corner * 3);
+    uvs.set(mesh.uvs.subarray(uvOffset, uvOffset + 2), corner * 2);
+    barycentrics[corner * 3 + corner % 3] = 1;
+    sequentialIndices[corner] = corner;
+  }
+
   // A vertex array object (VAO) records which buffers feed which attributes,
   // so drawing later only needs gl.bindVertexArray(vao).
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
   const buffers = [
-    createAttributeBuffer(gl, ATTRIB.position, mesh.positions, 3),
-    createAttributeBuffer(gl, ATTRIB.normal, mesh.normals, 3),
-    createAttributeBuffer(gl, ATTRIB.texCoord, mesh.uvs, 2),
-    createIndexBuffer(gl, mesh.indices),
+    createAttributeBuffer(gl, ATTRIB.position, positions, 3),
+    createAttributeBuffer(gl, ATTRIB.normal, normals, 3),
+    createAttributeBuffer(gl, ATTRIB.texCoord, uvs, 2),
+    createAttributeBuffer(gl, ATTRIB.barycentric, barycentrics, 3),
+    createIndexBuffer(gl, sequentialIndices),
   ];
   gl.bindVertexArray(null);
 
@@ -235,6 +262,13 @@ function updateRangeOutputs() {
       const precision = input.step.includes('.') ? input.step.split('.')[1].length : 0;
       output.textContent = value.toFixed(precision);
     }
+  }
+}
+
+function updateEffectParameterVisibility() {
+  const mode = document.getElementById('art-mode').value;
+  for (const parameters of document.querySelectorAll('.effect-parameters')) {
+    parameters.hidden = !parameters.dataset.effects.split(' ').includes(mode);
   }
 }
 
@@ -322,6 +356,15 @@ function render(timeMs) {
   gl.uniform1f(uniforms.uSpecularStrength, readNumber('specular'));
   gl.uniform1f(uniforms.uTextureBlend, readNumber('texture-blend'));
   gl.uniform1f(uniforms.uParty, partyEnabled ? 1 : 0);
+  gl.uniform1f(uniforms.uDarkThreshold, readNumber('dark-threshold'));
+  gl.uniform3fv(uniforms.uBaryColorA,
+    hexToRgb(document.getElementById('bary-color-a').value));
+  gl.uniform3fv(uniforms.uBaryColorB,
+    hexToRgb(document.getElementById('bary-color-b').value));
+  gl.uniform3fv(uniforms.uBaryColorC,
+    hexToRgb(document.getElementById('bary-color-c').value));
+  gl.uniform1f(uniforms.uBaryThreshold, readNumber('bary-threshold'));
+  gl.uniform1f(uniforms.uBaryStrength, readNumber('bary-strength'));
 
   const partyAngle = seconds * 0.8;
   const spotPosition = partyEnabled

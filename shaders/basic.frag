@@ -34,8 +34,10 @@ out vec4 fragColor;
 vec3 blinnSpecular(vec3 normal, vec3 viewDirection, vec3 lightDirection,
                    vec3 lightColor, float strength) {
   vec3 halfway = normalize(lightDirection + viewDirection);
-  float specular = pow(max(dot(normal, halfway), 0.0), uShininess);
-  return lightColor * specular * strength * uSpecularStrength;
+  float exponent = max(uShininess, 1.0);
+  float specular = pow(max(dot(normal, halfway), 0.0), exponent);
+  float normalization = (exponent + 8.0) / (8.0 * 3.14159265);
+  return lightColor * specular * normalization * strength * uSpecularStrength;
 }
 
 vec3 hsv2rgb(vec3 c) {
@@ -109,6 +111,7 @@ void main() {
     finalColor = mix(finalColor, finalColor + partyColor * 0.25, 0.45);
   }
 
-  finalColor = pow(max(finalColor, vec3(0.0)), vec3(1.0 / 2.2));
-  fragColor = vec4(finalColor, 1.0);
+  vec3 mappedColor = max(finalColor, vec3(0.0));
+  mappedColor /= mappedColor + vec3(1.0);
+  fragColor = vec4(pow(mappedColor, vec3(1.0 / 2.2)), 1.0);
 }

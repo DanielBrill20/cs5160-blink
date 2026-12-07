@@ -5,91 +5,317 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BLINK</title>
   <style>
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #26262b;
-                 font: 14px/1.4 system-ui, sans-serif; color: #eee; }
+    :root {
+      color-scheme: dark;
+      font: 13px/1.4 system-ui, sans-serif;
+      color: #e8e5dc;
+      background: #141715;
+      accent-color: #c99a5c;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #141715; }
     #canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-    #panel { position: absolute; top: 12px; left: 12px; padding: 10px 12px; width: 260px;
-             max-height: calc(100vh - 24px); overflow-y: auto;
-             background: rgba(0, 0, 0, 0.72); border-radius: 8px; }
-    #panel h1 { font-size: 18px; margin: 0 0 2px; }
-    #panel h2 { font-size: 13px; margin: 10px 0 5px; color: #bde4ff; }
-    #panel .author { margin-bottom: 8px; color: #cfcfcf; }
-    #panel label { display: grid; grid-template-columns: 92px 1fr; align-items: center;
-                   gap: 6px; margin-bottom: 5px; }
-    #panel input[type="range"] { width: 130px; }
-    #panel input[type="color"] { width: 52px; height: 24px; border: 0; padding: 0; }
-    #panel select, #panel button { margin-bottom: 5px; }
-    #panel .hint { margin-top: 8px; font-size: 12px; color: #bbb; }
-    #panel .credits { margin-top: 6px; max-width: 260px; font-size: 11px; color: #999; }
-    #panel .credits a { color: #9cf; }
-    #status { margin-top: 6px; font-size: 12px; color: #9cf; }
-    #error { position: absolute; inset: 0; margin: auto; width: min(560px, 90%); height: fit-content;
-             padding: 16px; background: #5a1d1d; border: 1px solid #c44; border-radius: 6px;
-             white-space: pre-wrap; font-family: ui-monospace, monospace; }
+    #panel {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      width: min(320px, calc(100vw - 24px));
+      max-height: calc(100dvh - 24px);
+      overflow-y: auto;
+      padding: 13px;
+      border: 1px solid #41463f;
+      border-radius: 12px;
+      background: rgba(29, 33, 30, 0.97);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.38);
+      scrollbar-color: #555b50 transparent;
+      scrollbar-width: thin;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      flex: 0 0 auto;
+      border-radius: 8px;
+      background: #c99a5c;
+      color: #20231f;
+      font-size: 15px;
+      font-weight: 800;
+    }
+    .brand-copy { min-width: 0; flex: 1; }
+    .eyebrow { color: #c7a773; font-size: 9px; font-weight: 700; letter-spacing: 0.12em; }
+    #panel h1 { margin: 0; font-size: 19px; line-height: 1.1; letter-spacing: 0.03em; }
+    .author { margin-top: 2px; color: #aeb2a7; font-size: 11px; }
+    .field-label, .range-heading { color: #b6b9ae; font-size: 10px; font-weight: 650; }
+    .model-field { display: grid; gap: 4px; }
+    select {
+      width: 100%;
+      min-width: 0;
+      min-height: 32px;
+      padding: 0 28px 0 9px;
+      border: 1px solid #474d44;
+      border-radius: 6px;
+      background: #252a25;
+      color: #ece9df;
+      font: inherit;
+    }
+    select:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible {
+      outline: 2px solid #d5ad72;
+      outline-offset: 2px;
+    }
+    .button-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 8px; }
+    button {
+      min-height: 32px;
+      padding: 5px 8px;
+      border: 1px solid #bc8e52;
+      border-radius: 6px;
+      background: #c99a5c;
+      color: #1d211d;
+      cursor: pointer;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      transition: background-color 120ms ease;
+    }
+    button:hover { background: #d5aa70; }
+    button.secondary, button.help-button {
+      border-color: #50564b;
+      background: #292e29;
+      color: #e2dfd5;
+    }
+    button.secondary:hover, button.help-button:hover { background: #363c34; }
+    button.help-button { min-height: 29px; padding: 4px 9px; }
+    #status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 24px;
+      margin-top: 3px;
+      color: #aab0a5;
+      font-size: 10px;
+    }
+    #status::before {
+      width: 5px;
+      height: 5px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: #9bb383;
+      content: "";
+    }
+    .section { border-top: 1px solid #3c423b; }
+    .section summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 34px;
+      cursor: pointer;
+      list-style: none;
+      font-size: 12px;
+      font-weight: 680;
+    }
+    .section summary::-webkit-details-marker { display: none; }
+    .section summary::after { color: #c99a5c; content: "+"; font-size: 16px; font-weight: 400; }
+    .section[open] summary::after { content: "−"; }
+    .section-tag { margin-left: auto; margin-right: 9px; color: #969d90; font-size: 9px; font-weight: 500; }
+    .section-content { display: grid; gap: 8px; padding: 0 0 11px; }
+    .color-row, .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 9px;
+      min-height: 23px;
+      color: #d2d0c7;
+      font-size: 11px;
+    }
+    input[type="color"] {
+      width: 36px;
+      height: 23px;
+      padding: 2px;
+      border: 1px solid #4d534a;
+      border-radius: 5px;
+      background: #252a25;
+      cursor: pointer;
+    }
+    .range-control { display: grid; gap: 3px; }
+    .range-heading { display: flex; justify-content: space-between; gap: 8px; }
+    output { color: #d6ad73; font-variant-numeric: tabular-nums; }
+    input[type="range"] { width: 100%; height: 13px; margin: 0; cursor: pointer; }
+    .select-control { display: grid; gap: 4px; }
+    .texture-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .texture-pair select { min-height: 30px; font-size: 10px; }
+    .toggle-row small { display: block; color: #999f94; font-size: 9px; font-weight: 400; }
+    input[type="checkbox"] { width: 15px; height: 15px; margin: 0; accent-color: #c99a5c; }
+    .credits { border-top: 1px solid #3c423b; padding-top: 8px; }
+    .credits summary { color: #aab0a5; cursor: pointer; font-size: 10px; }
+    .credits p { margin: 6px 0 0; color: #999f94; font-size: 9px; }
+    .credits a { color: #d5ad72; }
+    #help-dialog {
+      width: min(520px, calc(100vw - 32px));
+      max-height: calc(100dvh - 32px);
+      padding: 20px;
+      overflow-y: auto;
+      border: 1px solid #55594d;
+      border-radius: 10px;
+      background: #202420;
+      color: #e8e5dc;
+      box-shadow: 0 18px 55px rgba(0, 0, 0, 0.55);
+    }
+    #help-dialog::backdrop { background: rgba(8, 10, 9, 0.72); }
+    .help-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    #help-dialog h2 { margin: 0; font-size: 18px; }
+    #help-dialog h3 { margin: 15px 0 4px; color: #d6ad73; font-size: 12px; }
+    #help-dialog p, #help-dialog li { color: #c1c2b9; font-size: 12px; }
+    #help-dialog p { margin: 5px 0; }
+    #help-dialog ul { margin: 5px 0; padding-left: 18px; }
+    #help-dialog li + li { margin-top: 4px; }
+    #help-close { min-width: 65px; }
+    #error {
+      position: absolute;
+      inset: 0;
+      width: min(560px, 90%);
+      height: fit-content;
+      margin: auto;
+      padding: 16px;
+      border: 1px solid #bf7060;
+      border-radius: 8px;
+      background: #382723;
+      color: #f2dfd8;
+      white-space: pre-wrap;
+      font-family: ui-monospace, monospace;
+    }
+    @media (max-width: 520px) {
+      #panel { top: 8px; left: 8px; width: min(320px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); }
+    }
   </style>
 </head>
 <body>
   <canvas id="canvas"></canvas>
 
   <div id="panel">
-    <h1>BLINK</h1>
-    <div class="author">by Daniel Brill</div>
-    <label>
-      Model
+    <header class="brand">
+      <div class="brand-mark" aria-hidden="true">B</div>
+      <div class="brand-copy">
+        <div class="eyebrow">LIGHT + TEXTURE STUDY</div>
+        <h1>BLINK</h1>
+        <div class="author">Daniel Brill</div>
+      </div>
+      <button id="help-open" class="help-button" type="button" aria-haspopup="dialog" aria-controls="help-dialog">Help</button>
+    </header>
+
+    <div class="model-field">
+      <label class="field-label" for="model-select">SCENE MODEL</label>
       <select id="model-select">
         <option value="spot" selected>Spot the cow</option>
         <option value="teapot">Utah teapot</option>
       </select>
-    </label>
-    <button id="reset-view" type="button">Reset view (R)</button>
-    <div id="status"></div>
-    <div class="hint">Drag: orbit · Shift/right-drag: pan · Wheel: zoom · R: reset</div>
-
-    <h2>Lighting &amp; material</h2>
-    <label>Directional <input id="dir-color" type="color" value="#fff2d5"></label>
-    <label>Ambient <input id="ambient-color" type="color" value="#4b5269"></label>
-    <label>Point <input id="point-color" type="color" value="#62d6ff"></label>
-    <label>Point X <input id="point-x" type="range" min="-3" max="3" step="0.1" value="2"></label>
-    <label>Point Y <input id="point-y" type="range" min="-3" max="3" step="0.1" value="2"></label>
-    <label>Point Z <input id="point-z" type="range" min="-3" max="3" step="0.1" value="2"></label>
-    <label>Shininess <input id="shininess" type="range" min="1" max="128" step="1" value="48"></label>
-    <label>Specular <input id="specular" type="range" min="0" max="2" step="0.05" value="0.85"></label>
-
-    <h2>Texture &amp; effects</h2>
-    <label>Texture A
-      <select id="texture-a">
-        <option value="model" selected>Model texture</option>
-        <option value="paper">Paper</option>
-      </select>
-    </label>
-    <label>Texture B
-      <select id="texture-b">
-        <option value="model">Model texture</option>
-        <option value="paper" selected>Paper</option>
-      </select>
-    </label>
-    <label>Texture blend <input id="texture-blend" type="range" min="0" max="1" step="0.01" value="0"></label>
-    <label>
-      Effect
-      <select id="art-mode">
-        <option value="0">Classic Phong</option>
-        <option value="1">Neon rim</option>
-        <option value="2">Prismatic bands</option>
-        <option value="3">Shadow recolor</option>
-      </select>
-    </label>
-    <label>User color <input id="user-color" type="color" value="#ffcf40"></label>
-    <label>Timed party <input id="party" type="checkbox"></label>
-
-    <div class="credits">
-      Spot: Keenan Crane, public domain
-      (<a href="https://www.cs.cmu.edu/~kmcrane/Projects/ModelRepository/" target="_blank" rel="noopener">model repository</a>).<br>
-      Teapot and bricks: Univ. of Utah
-      <a href="https://graphics.cs.utah.edu/courses/cs4600/fall2026/?prj=4" target="_blank" rel="noopener">CS 4600</a>
-      (Cem Yuksel); Martin Newell's 1975 Utah teapot.
     </div>
+    <div class="button-row">
+      <button id="reset-view" type="button">Reset view</button>
+      <button id="reset-settings" class="secondary" type="button" title="Restore visual controls without changing the model or camera view">Reset settings</button>
+    </div>
+    <div id="status" aria-live="polite"></div>
+    <details class="section">
+      <summary>Lighting &amp; material <span class="section-tag">3 LIGHTS</span></summary>
+      <div class="section-content">
+        <label class="color-row" for="dir-color">Directional light <input id="dir-color" type="color" value="#fff2d5"></label>
+        <label class="color-row" for="ambient-color">Ambient light <input id="ambient-color" type="color" value="#4b5269"></label>
+        <label class="color-row" for="point-color">Point light <input id="point-color" type="color" value="#62d6ff"></label>
+        <div class="range-control">
+          <div class="range-heading"><label for="point-x">Point position X</label><output id="point-x-value">2.0</output></div>
+          <input id="point-x" type="range" min="-3" max="3" step="0.1" value="2">
+        </div>
+        <div class="range-control">
+          <div class="range-heading"><label for="point-y">Point position Y</label><output id="point-y-value">2.0</output></div>
+          <input id="point-y" type="range" min="-3" max="3" step="0.1" value="2">
+        </div>
+        <div class="range-control">
+          <div class="range-heading"><label for="point-z">Point position Z</label><output id="point-z-value">2.0</output></div>
+          <input id="point-z" type="range" min="-3" max="3" step="0.1" value="2">
+        </div>
+        <div class="range-control">
+          <div class="range-heading"><label for="shininess">Shininess</label><output id="shininess-value">48</output></div>
+          <input id="shininess" type="range" min="1" max="128" step="1" value="48">
+        </div>
+        <div class="range-control">
+          <div class="range-heading"><label for="specular">Specular strength</label><output id="specular-value">0.85</output></div>
+          <input id="specular" type="range" min="0" max="2" step="0.05" value="0.85">
+        </div>
+      </div>
+    </details>
 
+    <details class="section">
+      <summary>Texture &amp; effects <span class="section-tag">ART MODES</span></summary>
+      <div class="section-content">
+        <div class="texture-pair">
+          <label class="select-control"><span class="field-label">TEXTURE A</span>
+            <select id="texture-a">
+              <option value="model" selected>Model</option>
+              <option value="paper">Paper</option>
+            </select>
+          </label>
+          <label class="select-control"><span class="field-label">TEXTURE B</span>
+            <select id="texture-b">
+              <option value="model">Model</option>
+              <option value="paper" selected>Paper</option>
+            </select>
+          </label>
+        </div>
+        <div class="range-control">
+          <div class="range-heading"><label for="texture-blend">Texture blend</label><output id="texture-blend-value">0%</output></div>
+          <input id="texture-blend" type="range" min="0" max="1" step="0.01" value="0">
+        </div>
+        <label class="select-control" for="art-mode"><span class="field-label">FRAGMENT EFFECT</span>
+          <select id="art-mode">
+            <option value="0">Classic Phong</option>
+            <option value="1">Neon rim</option>
+            <option value="2">Prismatic bands</option>
+            <option value="3">Shadow recolor</option>
+          </select>
+        </label>
+        <label class="color-row" for="user-color">Effect color <input id="user-color" type="color" value="#ffcf40"></label>
+        <label class="toggle-row" for="party">
+          <span>Timed light party<small>Animate the spotlight and color</small></span>
+          <input id="party" type="checkbox">
+        </label>
+      </div>
+    </details>
+
+    <details class="credits">
+      <summary>Model &amp; texture credits</summary>
+      <p>Spot: Keenan Crane, public domain
+        (<a href="https://www.cs.cmu.edu/~kmcrane/Projects/ModelRepository/" target="_blank" rel="noopener">model repository</a>).
+        Teapot and bricks: University of Utah CS 4600 (Cem Yuksel); Martin Newell's 1975 Utah teapot.</p>
+    </details>
   </div>
+
+  <dialog id="help-dialog" aria-labelledby="help-title">
+    <div class="help-header">
+      <div>
+        <div class="eyebrow">BLINK · CONTROLS</div>
+        <h2 id="help-title">How to use the scene</h2>
+      </div>
+      <button id="help-close" class="secondary" type="button">Close</button>
+    </div>
+    <h3>Navigate</h3>
+    <ul>
+      <li>Left-drag on the canvas to orbit around the model.</li>
+      <li>Right-drag or Shift-drag to pan; use the mouse wheel to zoom.</li>
+      <li><strong>Reset view</strong> or press <strong>R</strong> to restore the starting camera.</li>
+    </ul>
+    <h3>Choose a scene</h3>
+    <p>Use the scene menu to switch between Spot the cow and the Utah teapot. Changing the model resets the camera to frame it.</p>
+    <h3>Lighting and material</h3>
+    <p>Expand the lighting section to change the directional, ambient, and point-light colors; move the point light on X, Y, and Z; and adjust shininess and specular strength. Low shininess gives broad, soft highlights; high shininess makes them tighter.</p>
+    <h3>Textures and effects</h3>
+    <ul>
+      <li>Choose a model texture or paper for Texture A and B. The blend slider mixes A (0%) through B (100%).</li>
+      <li>Choose Classic Phong, Neon rim, Prismatic bands, or Shadow recolor. Effect color controls the user-selected color used by the artistic effects.</li>
+      <li>Enable Timed light party to animate the spotlight and color.</li>
+    </ul>
+    <h3>Reset controls</h3>
+    <p><strong>Reset settings</strong> restores the visual controls without changing the selected model or camera. <strong>Reset view</strong> changes only the camera.</p>
+  </dialog>
 
   <div id="error" hidden></div>
 

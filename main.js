@@ -103,6 +103,36 @@ async function main() {
     loadModel(modelSelect.value).catch(showError);
   });
   document.getElementById('reset-view').addEventListener('click', () => camera.reset());
+  document.getElementById('reset-settings').addEventListener('click', () => {
+    for (const control of document.querySelectorAll('#panel input, #panel select:not(#model-select)')) {
+      if (control.type === 'checkbox') control.checked = control.defaultChecked;
+      else if (control instanceof HTMLSelectElement) {
+        const defaultOption = Array.from(control.options).find((option) => option.defaultSelected);
+        control.value = defaultOption ? defaultOption.value : control.options[0].value;
+      }
+      else control.value = control.defaultValue;
+    }
+    updateRangeOutputs();
+  });
+  for (const input of document.querySelectorAll('#panel input[type="range"]')) {
+    input.addEventListener('input', updateRangeOutputs);
+  }
+  updateRangeOutputs();
+
+  const helpDialog = document.getElementById('help-dialog');
+  document.getElementById('help-open').addEventListener('click', () => helpDialog.showModal());
+  document.getElementById('help-close').addEventListener('click', () => helpDialog.close());
+
+  const controlSections = Array.from(document.querySelectorAll('#panel details.section'));
+  for (const section of controlSections) {
+    section.addEventListener('toggle', () => {
+      if (section.open) {
+        for (const otherSection of controlSections) {
+          if (otherSection !== section) otherSection.open = false;
+        }
+      }
+    });
+  }
 
   // Step 4: everything is ready, so start drawing.
   requestAnimationFrame(render);
@@ -112,7 +142,7 @@ async function main() {
 // Loading a model
 // -----------------------------------------------------------------------------
 
-async function loadModel(name) {
+async function loadModel(name, resetView = true) {
   const files = MODELS[name];
   if (!files) throw new Error(`No model named "${name}" in MODELS (main.js).`);
 
@@ -136,7 +166,7 @@ async function loadModel(name) {
   // render() keeps drawing the previous one.
   if (currentModel) deleteModel(currentModel);
   currentModel = newModel;
-  camera.reset();
+  if (resetView) camera.reset();
 
   const triangles = mesh.indices.length / 3;
   const vertices = mesh.positions.length / 3;
@@ -188,6 +218,19 @@ function hexToRgb(hex) {
 
 function readNumber(id) {
   return Number(document.getElementById(id).value);
+}
+
+function updateRangeOutputs() {
+  for (const input of document.querySelectorAll('#panel input[type="range"]')) {
+    const output = document.getElementById(`${input.id}-value`);
+    const value = Number(input.value);
+    if (input.id === 'texture-blend') {
+      output.textContent = `${Math.round(value * 100)}%`;
+    } else {
+      const precision = input.step.includes('.') ? input.step.split('.')[1].length : 0;
+      output.textContent = value.toFixed(precision);
+    }
+  }
 }
 
 // -----------------------------------------------------------------------------
